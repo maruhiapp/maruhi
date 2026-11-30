@@ -130,7 +130,7 @@ const fetchServerKeyConfig = Effect.fn("server-grant.fetchServerKeyConfig")(func
   if (encPubHex === undefined || fingerprintHex === undefined) {
     return yield* Effect.fail(
       cliError(
-        "The server has no deployment keypair configured (/auth/config has no serverKeyFingerprintHex). Register SERVER_ENC_KEY_IKM following docs/SELF_HOSTING.md",
+        "The server has no deployment keypair configured (/auth/config has no serverKeyFingerprintHex). Register SERVER_ENC_KEY_SEED following docs/SELF_HOSTING.md",
       ),
     );
   }

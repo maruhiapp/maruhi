@@ -11,9 +11,9 @@
 GITHUB_CLIENT_ID=dummy-github-client-id
 GITHUB_CLIENT_SECRET=dummy-github-client-secret
 
-# The deployment keypair's IKM: 32 bytes hex (CRYPTO_SPEC §9). Unset = a pure E2EE
+# The deployment keypair's X-Wing seed: 32 bytes hex (CRYPTO_SPEC §9). Unset = a pure E2EE
 # deployment with no selective disclosure
-SERVER_ENC_KEY_IKM=b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0
+SERVER_ENC_KEY_SEED=b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0
 
 # Hosted only: the tripwire-notification webhook (docs/notes/hosted-ops.md §2-B).
 # Unset = never sends

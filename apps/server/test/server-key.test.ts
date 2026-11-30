@@ -16,7 +16,7 @@ import {
   type StoredServerWrap,
 } from "../src/server-key.ts";
 
-const SEED = Redacted.make("b0".repeat(32), { label: "SERVER_ENC_KEY_IKM" });
+const SEED = Redacted.make("b0".repeat(32), { label: "SERVER_ENC_KEY_SEED" });
 const PROJECT_ID = "0".repeat(64);
 const CLAIMS_DIGEST_HEX = "1".repeat(64);
 const WORKLOAD_PUB_HEX = "aa".repeat(1216);
@@ -56,7 +56,7 @@ const resealInput = (wraps: readonly StoredServerWrap[]) => ({
 });
 
 describe("makeServerKey's derivation cache", () => {
-  it("derives once however many info / reseal calls race", async () => {
+  it("loads once however many info / reseal calls race", async () => {
     const key = makeServerKey(SEED, SELF_TEST_PASSES);
     const importSpy = vi.spyOn(crypto.subtle, "importKey");
     const [a, b, resealed, d] = await Effect.runPromise(
@@ -251,7 +251,7 @@ describe("reseal's DEK hygiene", () => {
     expect(zeroizes).toBe(0);
   });
 
-  it("answers not-configured without touching the wraps on an unset ikm", async () => {
+  it("answers not-configured without touching the wraps on an unset seed", async () => {
     const key = makeServerKey(undefined);
     const fillSpy = vi.spyOn(Uint8Array.prototype, "fill");
     const outcome = await Effect.runPromise(
@@ -270,22 +270,22 @@ describe("reseal's DEK hygiene", () => {
 });
 
 describe("makeServerKeyFromEnv (the DO's env-facing construction)", () => {
-  const RAW_IKM_HEX = "b0".repeat(32);
+  const RAW_SEED_HEX = "b0".repeat(32);
 
-  it("derives the same keypair from the string shape as makeServerKey does", async () => {
-    const fromEnv = await Effect.runPromise(makeServerKeyFromEnv(RAW_IKM_HEX));
+  it("loads the same keypair from the string shape as makeServerKey does", async () => {
+    const fromEnv = await Effect.runPromise(makeServerKeyFromEnv(RAW_SEED_HEX));
     const direct = await Effect.runPromise(makeServerKey(SEED).info);
     expect(await Effect.runPromise(fromEnv.info)).toEqual(direct);
   });
 
-  it("derives the same keypair from a Secrets Store binding", async () => {
-    const store: SecretsStoreSecret = { get: () => Promise.resolve(RAW_IKM_HEX) };
+  it("loads the same keypair from a Secrets Store binding", async () => {
+    const store: SecretsStoreSecret = { get: () => Promise.resolve(RAW_SEED_HEX) };
     const fromStore = await Effect.runPromise(makeServerKeyFromEnv(store));
     const direct = await Effect.runPromise(makeServerKey(SEED).info);
     expect(await Effect.runPromise(fromStore.info)).toEqual(direct);
   });
 
-  it("treats a failed store read as unconfigured, like an unset ikm", async () => {
+  it("treats a failed store read as unconfigured, like an unset seed", async () => {
     const failingStore: SecretsStoreSecret = {
       get: () => Promise.reject(new Error("store read failed")),
     };

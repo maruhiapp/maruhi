@@ -4,7 +4,7 @@ declare namespace Cloudflare {
     DB: D1Database;
     GITHUB_CLIENT_ID: string;
     GITHUB_CLIENT_SECRET: string;
-    SERVER_ENC_KEY_IKM?: string;
+    SERVER_ENC_KEY_SEED?: string;
     CLI_START_RATE_LIMIT: RateLimit;
     CLI_POLL_RATE_LIMIT: RateLimit;
     CLI_VERIFY_RATE_LIMIT: RateLimit;

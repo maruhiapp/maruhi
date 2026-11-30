@@ -128,7 +128,7 @@ export interface Env {
   readonly DB: D1Database;
   readonly GITHUB_CLIENT_ID: string | SecretsStoreSecret;
   readonly GITHUB_CLIENT_SECRET: string | SecretsStoreSecret;
-  readonly SERVER_ENC_KEY_IKM?: string | SecretsStoreSecret;
+  readonly SERVER_ENC_KEY_SEED?: string | SecretsStoreSecret;
   readonly CLI_START_RATE_LIMIT: RateLimit;
   readonly CLI_POLL_RATE_LIMIT: RateLimit;
   readonly OAUTH_CALLBACK_RATE_LIMIT: RateLimit;
@@ -171,7 +171,7 @@ export class ProjectChainDO extends DurableObject<Env> {
         dataStoreLayer(ctx.storage.sql),
         auditStoreLayer(ctx.storage.sql),
         storageMeterLayer(ctx.storage.sql),
-        Layer.effect(ServerKey, makeServerKeyFromEnv(env.SERVER_ENC_KEY_IKM)),
+        Layer.effect(ServerKey, makeServerKeyFromEnv(env.SERVER_ENC_KEY_SEED)),
         ServerLoggerLive,
       ),
     );

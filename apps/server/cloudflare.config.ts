@@ -117,9 +117,9 @@ const HOSTED_SECRET_BINDINGS = {
     storeId: SECRETS_STORE_ID,
     secretName: "GITHUB_CLIENT_SECRET",
   }),
-  SERVER_ENC_KEY_IKM: bindings.secretsStoreSecret({
+  SERVER_ENC_KEY_SEED: bindings.secretsStoreSecret({
     storeId: SECRETS_STORE_ID,
-    secretName: "SERVER_ENC_KEY_IKM",
+    secretName: "SERVER_ENC_KEY_SEED",
   }),
   OPS_ALERT_WEBHOOK_URL: bindings.secretsStoreSecret({
     storeId: SECRETS_STORE_ID,
