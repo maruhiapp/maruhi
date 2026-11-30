@@ -2126,6 +2126,88 @@ const holdsEncKeyOf = (person, grant) =>
 }
 
 {
+  const doc = read("key-uniqueness.json");
+  for (const [name, fixture] of Object.entries(doc.fixtures)) {
+    for (const device of fixture.devices) {
+      check(
+        `key-uniqueness ${name}: ${device.label} fingerprint (§3)`,
+        (await userFingerprintHex(device.enc_pub_hex, device.sig_pub_hex)) ===
+          device.key_fingerprint_hex,
+      );
+    }
+    for (const named of fixture.named_server_keys) {
+      check(
+        `key-uniqueness ${name}: ${named.label} fingerprint (§9)`,
+        toHex((await sha256Bytes(fromHex(named.server_enc_pub_hex))).slice(0, 16)) ===
+          named.server_key_fingerprint_hex,
+      );
+    }
+    const current = fixture.devices.filter((device) => device.current);
+    check(
+      `key-uniqueness ${name}: the fixture holds §6.2 itself`,
+      new Set(current.map((device) => device.enc_pub_hex)).size === current.length &&
+        new Set(current.map((device) => device.sig_pub_hex)).size === current.length &&
+        new Set(fixture.devices.map((device) => device.key_fingerprint_hex)).size ===
+          fixture.devices.length &&
+        !fixture.named_server_keys.some((named) =>
+          current.some(
+            (device) =>
+              device.enc_pub_hex === named.server_enc_pub_hex ||
+              device.key_fingerprint_hex === named.server_key_fingerprint_hex,
+          ),
+        ),
+    );
+  }
+  const deviceReason = (fixture, candidate) => {
+    const current = fixture.devices.filter((device) => device.current);
+    const blocked =
+      current.some(
+        (device) =>
+          device.enc_pub_hex === candidate.enc_pub_hex ||
+          device.sig_pub_hex === candidate.sig_pub_hex,
+      ) ||
+      fixture.named_server_keys.some(
+        (named) =>
+          named.server_enc_pub_hex === candidate.enc_pub_hex ||
+          named.server_key_fingerprint_hex === candidate.key_fingerprint_hex,
+      ) ||
+      fixture.devices.some(
+        (device) =>
+          device.key_fingerprint_hex === candidate.key_fingerprint_hex &&
+          (device.enc_pub_hex !== candidate.enc_pub_hex ||
+            device.sig_pub_hex !== candidate.sig_pub_hex),
+      );
+    return blocked ? "duplicate-member-key" : null;
+  };
+  const serverReason = (fixture, candidate) => {
+    const current = fixture.devices.filter((device) => device.current);
+    const blocked =
+      current.some(
+        (device) =>
+          device.enc_pub_hex === candidate.server_enc_pub_hex ||
+          device.key_fingerprint_hex === candidate.server_key_fingerprint_hex,
+      ) ||
+      fixture.named_server_keys.some(
+        (named) =>
+          named.server_key_fingerprint_hex === candidate.server_key_fingerprint_hex &&
+          named.server_enc_pub_hex !== candidate.server_enc_pub_hex,
+      );
+    return blocked ? "duplicate-server-key" : null;
+  };
+  for (const uniquenessCase of doc.cases) {
+    const fixture = doc.fixtures[uniquenessCase.fixture];
+    const { candidate } = uniquenessCase;
+    const reason =
+      candidate.kind === "device"
+        ? deviceReason(fixture, candidate)
+        : serverReason(fixture, candidate);
+    check(`key-uniqueness ${uniquenessCase.name}`, reason === uniquenessCase.expected_reason);
+  }
+  const kinds = new Set(doc.cases.map((uniquenessCase) => uniquenessCase.candidate.kind));
+  check("key-uniqueness: device and server candidates", kinds.has("device") && kinds.has("server"));
+}
+
+{
   const doc = read("master-key-wrap.json");
   const recovery = read("recovery-wrap.json");
   const sha256 = sha256Bytes;

@@ -12,6 +12,7 @@ import rfc9180Vectors from "../../test-vectors/hpke/rfc9180-base-x25519-hkdfsha2
 import xwingVectors from "../../test-vectors/hpke/xwing-draft-connolly-cfrg-xwing-kem-11.json" with { type: "json" };
 import inviteAccept from "../../test-vectors/invite-accept-signature.json" with { type: "json" };
 import inviteLink from "../../test-vectors/invite-link.json" with { type: "json" };
+import keyUniqueness from "../../test-vectors/key-uniqueness.json" with { type: "json" };
 import leaseWrap from "../../test-vectors/lease-wrap.json" with { type: "json" };
 import masterKeyWrap from "../../test-vectors/master-key-wrap.json" with { type: "json" };
 import metaVectors from "../../test-vectors/metadata-signature.json" with { type: "json" };
@@ -390,6 +391,32 @@ const NAMED_COLLECTIONS: readonly NamedCollection[] = [
     label: "checkpoint-digest.cases",
     actual: checkpointDigest.cases,
     expected: ["declared-excluded", "all-declared-empty"],
+  },
+  {
+    label: "key-uniqueness.cases",
+    actual: keyUniqueness.cases,
+    expected: [
+      "device-fresh",
+      "device-returning-same-pair",
+      "device-fingerprint-of-current-device",
+      "device-fingerprint-of-removed-member-device",
+      "device-fingerprint-of-revoked-device",
+      "device-fingerprint-of-past-device-one-key-differs",
+      "device-fingerprint-of-named-server-key",
+      "device-fingerprint-of-revoked-server-key",
+      "device-enc-key-of-current-device",
+      "device-sig-key-of-current-device",
+      "device-enc-key-of-revoked-server-key",
+      "server-fresh",
+      "server-regrant-same-key",
+      "server-regrant-revoked-key",
+      "server-fingerprint-of-named-server-key",
+      "server-fingerprint-of-revoked-server-key",
+      "server-fingerprint-of-current-device",
+      "server-fingerprint-of-removed-member-device",
+      "server-enc-key-of-current-device",
+      "server-enc-key-of-removed-member-device",
+    ],
   },
   {
     label: "recipient-sets.cases",
@@ -927,6 +954,11 @@ const KEYED_COLLECTIONS: readonly {
   expected: readonly string[];
 }[] = [
   {
+    label: "key-uniqueness.fixtures",
+    actual: Object.keys(keyUniqueness.fixtures),
+    expected: ["history"],
+  },
+  {
     label: "recipient-sets.fixtures",
     actual: Object.keys(recipientSets.fixtures),
     expected: ["project", "fingerprint-named-member", "order"],
@@ -1089,6 +1121,7 @@ const CHAIN_INDEPENDENT_FILES: readonly { readonly label: string; readonly doc: 
   { label: "invite-accept-signature", doc: inviteAccept },
   { label: "lease-wrap", doc: leaseWrap },
   { label: "master-key-wrap", doc: masterKeyWrap },
+  { label: "key-uniqueness", doc: keyUniqueness },
   { label: "recipient-sets", doc: recipientSets },
   { label: "recovery-wrap", doc: recoveryWrap },
   { label: "sealed-value", doc: sealedValue },

@@ -200,6 +200,14 @@ export {
   wrapRecipientsOf,
 } from "./internal.package/index.ts";
 export {
+  type DeviceKeyCandidate,
+  deviceKeyUniquenessReason,
+  type KeyUniquenessIndex,
+  type RegisteredDeviceKeys,
+  type ServerKeyCandidate,
+  serverKeyUniquenessReason,
+} from "./internal.package/index.ts";
+export {
   type AuditHeadRow,
   computeAuditHeadHash,
   computeAuditRowDigest,
