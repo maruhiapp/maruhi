@@ -9,7 +9,12 @@ always lowercase `maruhi`.
 
 ### Cryptography & security
 - Crypto primitives are WebCrypto plus the selected HPKE library only. **Never
-  invent custom protocols or primitives**
+  invent custom protocols or primitives**. The one bridge allowed is the
+  CRYPTO_SPEC §2 shim: where a runtime's WebCrypto lacks a standard algorithm
+  the suite needs (today cSHAKE256 on Bun), the CLI exposes that runtime's own
+  native implementation of the same algorithm under its WebCrypto name; it
+  never replaces an algorithm the runtime has, and it goes away once the
+  runtime ships the algorithm
 - The crypto spec is `docs/CRYPTO_SPEC.md`, the single source of truth. Do not
   implement crypto operations that are not in the spec. Spec changes update the
   spec first, get human approval, then get implemented

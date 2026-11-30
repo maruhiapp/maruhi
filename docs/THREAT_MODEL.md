@@ -61,6 +61,7 @@ the specs. Where the wording differs, the specs govern:
 | Non-member probing | Existence concealment — uniform 404 (AUTH_SPEC §11-2) |
 | Append-flood chain bloat | Acceptance-policy caps on entry/chain size (§6.4) |
 | Post-hoc audit tampering | Cumulative hash notarized in checkpoints; position-monotonic cross-check (AUDIT_SPEC §6, §14.2-7) |
+| Database copy kept for a future quantum computer (harvest now, decrypt later) | Every stored wrap uses the hybrid KEM X-Wing (ML-KEM-768 + X25519): a copy opens only if both break (§2). Signatures stay classical (§14.3-11) |
 
 ## Declared non-guarantees (CRYPTO_SPEC §14.3)
 
@@ -111,6 +112,12 @@ is not a new vulnerability (a way to widen one is):
     reserve key sits in the restoring device's memory; a compromised device
     at that moment exposes it. The recovery means is the post-restore
     `key reserve rotate`.
+11. **A quantum adversary against signatures** — stored wraps resist a
+    future quantum computer (the hybrid KEM — §2), but every signature is
+    Ed25519. Whoever holds a cryptographically relevant quantum computer
+    could forge chain entries, values and statements from then on; harvested
+    data gives no head start. The answer is post-quantum signatures and
+    re-anchoring before then (open item #13).
 
 ## Residual risks worth knowing
 
