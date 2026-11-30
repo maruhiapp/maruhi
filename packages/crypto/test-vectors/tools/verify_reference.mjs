@@ -692,7 +692,7 @@ async function aesGcmDecrypt(keyHex, nonceHex, aadHex, ctHex) {
       ctx.environment_id,
       ctx.epoch,
       ctx.recipient_user_id,
-      ctx.recipient_enc_pub_hex,
+      ctx.recipient_enc_pub_digest_hex,
       ctx.enc_hex,
       ctx.ciphertext_hex,
       ctx.signer_user_id,
@@ -720,6 +720,11 @@ async function aesGcmDecrypt(keyHex, nonceHex, aadHex, ctHex) {
       toHex(bytes) === v.signed_bytes_hex,
     );
     check(`dek-wrap-sig: ${v.name} domain embeds suite`, v.domain === `${v.suite}/dek-wrap-sig`);
+    check(
+      `dek-wrap-sig: ${v.name} signs the SHA-256 digest of the recipient key`,
+      toHex(await sha256Bytes(fromHex(v.recipient_enc_pub_hex))) ===
+        v.recipient_enc_pub_digest_hex,
+    );
     check(`dek-wrap-sig: ${v.name} signer identity bound`, v.signer_user_id === doc.signer.user_id);
     const ok = await crypto.subtle.verify(
       "Ed25519",
@@ -731,7 +736,10 @@ async function aesGcmDecrypt(keyHex, nonceHex, aadHex, ctHex) {
   }
   for (const n of doc.negative) {
     const reconstructed = signedBytes(n.context);
-    const bytesMatch = toHex(reconstructed) === n.verify_signed_bytes_hex;
+    const digestMatches =
+      toHex(await sha256Bytes(fromHex(n.context.recipient_enc_pub_hex))) ===
+      n.context.recipient_enc_pub_digest_hex;
+    const bytesMatch = digestMatches && toHex(reconstructed) === n.verify_signed_bytes_hex;
     const verified = await crypto.subtle.verify(
       "Ed25519",
       await importSigPub(n.verify_key_hex),

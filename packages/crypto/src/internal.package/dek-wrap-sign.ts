@@ -8,7 +8,7 @@ import {
   verifyEd25519Over,
 } from "./validate.ts";
 
-const ENC_PUB_HEX_LENGTH = 1216 * 2;
+const ENC_PUB_DIGEST_HEX_LENGTH = 32 * 2;
 const HPKE_ENC_HEX_LENGTH = 1120 * 2;
 const WRAP_CIPHERTEXT_HEX_LENGTH = 48 * 2;
 
@@ -18,7 +18,7 @@ export interface DekWrapSignatureContext {
   readonly environmentId: EnvironmentId;
   readonly epoch: number;
   readonly recipientUserId: UserId | KeyFingerprintHex;
-  readonly recipientEncPubHex: string;
+  readonly recipientEncPubDigestHex: string;
   readonly encHex: string;
   readonly ciphertextHex: string;
   readonly signerUserId: UserId;
@@ -34,8 +34,8 @@ function contextInvalidField(context: DekWrapSignatureContext): string | null {
   if (!Number.isSafeInteger(context.epoch) || context.epoch < 0) {
     return "context epoch";
   }
-  if (!isLowercaseHexOfLength(context.recipientEncPubHex, ENC_PUB_HEX_LENGTH)) {
-    return "context recipientEncPubHex";
+  if (!isLowercaseHexOfLength(context.recipientEncPubDigestHex, ENC_PUB_DIGEST_HEX_LENGTH)) {
+    return "context recipientEncPubDigestHex";
   }
   if (!isLowercaseHexOfLength(context.encHex, HPKE_ENC_HEX_LENGTH)) {
     return "context encHex";
@@ -53,7 +53,7 @@ export function buildDekWrapSignatureBytes(context: DekWrapSignatureContext): Ui
     context.environmentId,
     context.epoch,
     context.recipientUserId,
-    context.recipientEncPubHex,
+    context.recipientEncPubDigestHex,
     context.encHex,
     context.ciphertextHex,
     context.signerUserId,
