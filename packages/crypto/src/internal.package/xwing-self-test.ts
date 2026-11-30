@@ -33,18 +33,26 @@ export const XWING_KNOWN_ANSWER = {
   sharedSecretHex: "d2df0522128f09dd8e2c92b1e905c793d8f57a54c3da25861f10bf4ca613e384",
 } as const;
 
-async function decapsulatesKnownAnswer(): Promise<boolean> {
-  const seed = decodeHex(XWING_KNOWN_ANSWER.seedHex);
-  const ciphertext = decodeHex(XWING_KNOWN_ANSWER.ciphertextHex);
+export interface XWingKnownAnswer {
+  readonly seedHex: string;
+  readonly ciphertextHex: string;
+  readonly sharedSecretHex: string;
+}
+
+async function decapsulatesKnownAnswer(vector: XWingKnownAnswer): Promise<boolean> {
+  const seed = decodeHex(vector.seedHex);
+  const ciphertext = decodeHex(vector.ciphertextHex);
   if (seed === null || ciphertext === null) {
     return false;
   }
   const kem = HPKE.KEM_MLKEM768_X25519();
   const privateKey = await kem.DeserializePrivateKey(seed, false);
   const sharedSecret = await kem.Decap(ciphertext, privateKey, undefined);
-  return encodeHex(sharedSecret) === XWING_KNOWN_ANSWER.sharedSecretHex;
+  return encodeHex(sharedSecret) === vector.sharedSecretHex;
 }
 
-export function xwingKnownAnswerHolds(): Promise<boolean> {
-  return decapsulatesKnownAnswer().catch(() => false);
+export function xwingKnownAnswerHolds(
+  vector: XWingKnownAnswer = XWING_KNOWN_ANSWER,
+): Promise<boolean> {
+  return decapsulatesKnownAnswer(vector).catch(() => false);
 }

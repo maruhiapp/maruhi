@@ -6,7 +6,7 @@ import {
   wrapDek,
 } from "@maruhi/crypto";
 import { testEnvironmentId, testProjectId, testUserId } from "@maruhi/test-kit";
-import { Effect, Exit, Fiber, Redacted } from "effect";
+import { Effect, Exit, Fiber, Logger, Redacted } from "effect";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
@@ -133,8 +133,10 @@ describe("the X-Wing known-answer self-test at key load (CRYPTO_SPEC §9)", () =
 
   it("refuses every server-key operation when the self-test fails", async () => {
     const importSpy = vi.spyOn(crypto.subtle, "importKey");
+    const messages: unknown[] = [];
+    const capture = Logger.layer([Logger.make(({ message }) => messages.push(message))]);
     const key = makeServerKey(SEED, () => Promise.resolve(false));
-    const info = await Effect.runPromise(key.info);
+    const info = await Effect.runPromise(key.info.pipe(Effect.provide(capture)));
     const resealed = await Effect.runPromise(
       key.reseal(resealInput([])).pipe(
         Effect.match({
@@ -148,6 +150,7 @@ describe("the X-Wing known-answer self-test at key load (CRYPTO_SPEC §9)", () =
     expect(info).toBeNull();
     expect(resealed).toBe("not-configured");
     expect(imports).toBe(0);
+    expect(JSON.stringify(messages)).toContain("the X-Wing known-answer self-test failed");
   });
 });
 

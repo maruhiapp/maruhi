@@ -56,6 +56,22 @@ export async function xwingKatChecks(): Promise<CheckResult[]> {
       XWING_KNOWN_ANSWER.sharedSecretHex === first.ss,
   );
   c.push("xwing-kat: the runtime self-test passes", await xwingKnownAnswerHolds());
+  const flipped = `${XWING_KNOWN_ANSWER.sharedSecretHex.slice(0, -2)}${XWING_KNOWN_ANSWER.sharedSecretHex.endsWith("00") ? "01" : "00"}`;
+  c.push(
+    "xwing-kat: the self-test fails on a wrong shared secret",
+    !(await xwingKnownAnswerHolds({ ...XWING_KNOWN_ANSWER, sharedSecretHex: flipped })),
+  );
+  c.push(
+    "xwing-kat: the self-test fails on a truncated ciphertext",
+    !(await xwingKnownAnswerHolds({
+      ...XWING_KNOWN_ANSWER,
+      ciphertextHex: XWING_KNOWN_ANSWER.ciphertextHex.slice(0, -2),
+    })),
+  );
+  c.push(
+    "xwing-kat: the self-test fails on malformed hex",
+    !(await xwingKnownAnswerHolds({ ...XWING_KNOWN_ANSWER, seedHex: "zz" })),
+  );
   for (const v of hpkePqVectors) {
     c.push("hpke-pq: KEM id 0x647a", v.kem_id === 0x647a);
     await seedChecks(c, "hpke-pq", v.skRm, v.pkRm);

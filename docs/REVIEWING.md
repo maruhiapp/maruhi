@@ -113,16 +113,17 @@ independent the expected values are depends on the file:
   Bun's WebCrypto.
 - `verify_reference.mjs` is independent code (it does not import
   `@maruhi/crypto`), but it runs on the shipping primitive stack: WebCrypto
-  under Bun and panva `hpke`. It re-checks the vectors and the code paths,
-  not the primitives.
+  under Bun and panva `hpke` (with `@panva/hpke-noble`'s X-Wing KEM plugged
+  in). It re-checks the vectors and the code paths, not the HPKE layer.
 
 The HPKE layer is also checked against the official RFC 9180 vectors in
 `packages/crypto/test/checks/rfc9180.ts`. X-Wing is checked against the
 draft-connolly-cfrg-xwing-kem-11 known answers and the draft-ietf-hpke-pq-05
 MLKEM768-X25519 case in `packages/crypto/test/checks/xwing-kat.ts`.
-`verify_reference.mjs` re-derives every vector's X-Wing key with
-`@hpke/hybridkem-x-wing` and opens the wraps with `@panva/hpke-noble`'s
-X-Wing, both independent of the shipping `hpke`.
+`verify_reference.mjs` re-derives the chain-entry and server X-Wing public
+keys with `@hpke/hybridkem-x-wing`, and opens the wraps with
+`@panva/hpke-noble`'s X-Wing KEM inside panva `hpke`'s cipher suite: the KEM
+is independent of the shipping one, the HPKE layer is the shipping one.
 
 With Bun (version in `.bun-version`) and `python3` with `cryptography`
 installed:
