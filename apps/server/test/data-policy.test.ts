@@ -16,11 +16,13 @@ import {
   addMemberOp,
   approveOp,
   buildChain,
+  generateIdentity,
   genesisOp,
   grantServerOp,
   innerOf,
   proposeOp,
   removeMemberOp,
+  setApprovalPolicyOp,
   signEntryAt,
   testEnvironmentId,
   testProjectId,
@@ -274,6 +276,24 @@ describe("quantity policy (the rest of §12-8: environment / variable / wrap cou
       recipientKeyGrowth(proposeOp(innerOf(addMemberOp(identityOf(READER), "reader"))), state),
     ).toBe(0);
     expect(recipientKeyGrowth(approveOp("00".repeat(32)), state)).toBe(0);
+  });
+
+  it("counts an approve of a pending add_member as one recipient key", async () => {
+    const newcomer = await generateIdentity("user-newcomer-0010");
+    const built = await buildChain([
+      { actor: identityOf(OWNER), operation: genesisOp(identityOf(OWNER)) },
+      { actor: identityOf(OWNER), operation: addMemberOp(identityOf(MEMBER), "owner") },
+      { actor: identityOf(OWNER), operation: setApprovalPolicyOp(["add_member"], 2) },
+      {
+        actor: identityOf(OWNER),
+        operation: proposeOp(innerOf(addMemberOp(newcomer, "reader"))),
+      },
+    ]);
+    const verified = await verifyChain(built.entries);
+    if (!verified.ok) throw new Error("the fixture chain does not verify");
+    const proposalHashHex = built.hashes[3];
+    if (proposalHashHex === undefined) throw new Error("no proposal hash");
+    expect(recipientKeyGrowth(approveOp(proposalHashHex), verified.value)).toBe(1);
   });
 
   it("caps cumulative dek-wrap rows across every insertion path (422 §12-8, unit + plumbing)", async () => {

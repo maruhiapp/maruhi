@@ -145,7 +145,26 @@ function epochsToWrap(
   return epochs ?? Array.from({ length: currentEpoch }, (_, index) => index + 1);
 }
 
+const WRAPS_PER_REGISTRATION = 1_000;
+
 export function registerWraps(
+  client: MaruhiClient,
+  projectId: ProjectId,
+  environmentId: EnvironmentId,
+): (deks: readonly WrappedDek[]) => Effect.Effect<RegisterOutcome, CliError> {
+  const registerChunk = registerWrapChunk(client, projectId, environmentId);
+  return Effect.fnUntraced(function* (deks) {
+    for (let start = 0; start < deks.length; start += WRAPS_PER_REGISTRATION) {
+      const outcome = yield* registerChunk(deks.slice(start, start + WRAPS_PER_REGISTRATION));
+      if (outcome.kind !== "ok") {
+        return outcome;
+      }
+    }
+    return { kind: "ok" } satisfies RegisterOutcome;
+  });
+}
+
+function registerWrapChunk(
   client: MaruhiClient,
   projectId: ProjectId,
   environmentId: EnvironmentId,

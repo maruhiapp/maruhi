@@ -366,6 +366,12 @@ const LIMITS: readonly Limit[] = [
     ],
   },
   {
+    file: "apps/server/src/policy.ts",
+    name: "MAX_RECIPIENT_KEYS_PER_PROJECT",
+    value: "2_000",
+    mentions: [{ page: "devices.mdx", phrase: "2,000 active device and server keys" }],
+  },
+  {
     file: DEVICES_API,
     name: "MAX_DEVICE_ADD_REQUESTS_PER_HOUR",
     value: "5",
