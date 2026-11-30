@@ -313,7 +313,10 @@ const probeCryptoRoundTrip = Effect.gen(function* () {
     exportSigningPublicKey(sigPair.publicKey),
   );
   yield* cryptoEffect(() => computeUserKeyFingerprint(encPub, sigPub));
-  return true;
+  const generatedEncPub = yield* cryptoPromise("exportEncryptionPublicKey", () =>
+    exportEncryptionPublicKey(enc.publicKey),
+  );
+  return encodeHex(generatedEncPub) === encodeHex(encPub);
 });
 
 export const unsupportedCryptoCause =
@@ -503,17 +506,25 @@ export const importMasterKeys = Effect.fn("session.importMasterKeys")(function* 
   }
   const encSeed = decodeHex(Redacted.value(record.encSkHex));
   const sigSeed = decodeHex(Redacted.value(record.sigSkSeedHex));
-  if (encSeed === null || sigSeed === null) {
-    return yield* Effect.fail(new MasterKeyCorrupt());
-  }
-  const encKeyPair = yield* cryptoEffect(() => importEncryptionPrivateSeed({ seed: encSeed })).pipe(
-    Effect.mapError(() => new MasterKeyCorrupt()),
+  const { encKeyPair, sigKeyPair } = yield* Effect.gen(function* () {
+    if (encSeed === null || sigSeed === null) {
+      return yield* Effect.fail(new MasterKeyCorrupt());
+    }
+    const encPair = yield* cryptoEffect(() => importEncryptionPrivateSeed({ seed: encSeed })).pipe(
+      Effect.mapError(() => new MasterKeyCorrupt()),
+    );
+    const sigPair = yield* cryptoEffect(() => importSigningPrivateSeed({ seed: sigSeed })).pipe(
+      Effect.mapError(() => new MasterKeyCorrupt()),
+    );
+    return { encKeyPair: encPair, sigKeyPair: sigPair };
+  }).pipe(
+    Effect.ensuring(
+      Effect.sync(() => {
+        encSeed?.fill(0);
+        sigSeed?.fill(0);
+      }),
+    ),
   );
-  const sigKeyPair = yield* cryptoEffect(() => importSigningPrivateSeed({ seed: sigSeed })).pipe(
-    Effect.mapError(() => new MasterKeyCorrupt()),
-  );
-  encSeed.fill(0);
-  sigSeed.fill(0);
   const encPub = yield* cryptoPromise("exportEncryptionPublicKey", () =>
     exportEncryptionPublicKey(encKeyPair.publicKey),
   ).pipe(Effect.mapError(() => new MasterKeyCorrupt()));

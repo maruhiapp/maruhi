@@ -150,7 +150,8 @@ export async function installCshake256Shim(): Promise<Cshake256ShimState> {
     configurable: true,
     writable: true,
   });
-  if (!(await knownAnswersPass())) {
+  const passed = await knownAnswersPass().catch(() => false);
+  if (!passed) {
     Object.defineProperty(crypto.subtle, "digest", {
       value: original,
       configurable: true,

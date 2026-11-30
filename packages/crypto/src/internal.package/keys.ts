@@ -76,26 +76,38 @@ async function composedXWingPublicKey(seed: Uint8Array): Promise<Uint8Array> {
       seed as BufferSource,
     ),
   );
-  const mlkemPrivate = await crypto.subtle.importKey(
-    "raw-seed" as "raw",
-    expanded.slice(0, MLKEM_SEED_BYTES) as BufferSource,
-    { name: "ML-KEM-768" },
-    false,
-    ["decapsulateBits" as KeyUsage],
-  );
-  const mlkemPublic = await getPublicKeyOf(mlkemPrivate, ["encapsulateBits"]);
-  const x25519Private = await crypto.subtle.importKey(
-    "pkcs8",
-    concatBytes(X25519_PKCS8_PREFIX, expanded.slice(MLKEM_SEED_BYTES)) as BufferSource,
-    "X25519",
-    false,
-    ["deriveBits"],
-  );
-  const x25519Public = await getPublicKeyOf(x25519Private, []);
-  return concatBytes(
-    new Uint8Array(await crypto.subtle.exportKey("raw-public" as "raw", mlkemPublic)),
-    new Uint8Array(await crypto.subtle.exportKey("raw", x25519Public)),
-  );
+  const x25519Pkcs8 = concatBytes(X25519_PKCS8_PREFIX, expanded.subarray(MLKEM_SEED_BYTES));
+  try {
+    const mlkemPrivate = await crypto.subtle.importKey(
+      "raw-seed" as "raw",
+      expanded.subarray(0, MLKEM_SEED_BYTES) as BufferSource,
+      { name: "ML-KEM-768" },
+      false,
+      ["decapsulateBits" as KeyUsage],
+    );
+    const mlkemPublic = await getPublicKeyOf(mlkemPrivate, ["encapsulateBits"]);
+    const x25519Private = await crypto.subtle.importKey(
+      "pkcs8",
+      x25519Pkcs8 as BufferSource,
+      "X25519",
+      false,
+      ["deriveBits"],
+    );
+    const x25519Public = await getPublicKeyOf(x25519Private, []);
+    return concatBytes(
+      new Uint8Array(await crypto.subtle.exportKey("raw-public" as "raw", mlkemPublic)),
+      new Uint8Array(await crypto.subtle.exportKey("raw", x25519Public)),
+    );
+  } finally {
+    expanded.fill(0);
+    x25519Pkcs8.fill(0);
+  }
+}
+
+async function confirmComposedPublicKey(privateKey: Key, publicKey: Key): Promise<void> {
+  const suite = hpkeSuite();
+  const { encapsulatedSecret, ciphertext } = await suite.Seal(publicKey, new Uint8Array(0));
+  await suite.Open(privateKey, encapsulatedSecret, ciphertext);
 }
 
 async function encryptionPublicKeyOf(privateKey: Key, seed: Uint8Array): Promise<Key> {
@@ -103,7 +115,9 @@ async function encryptionPublicKeyOf(privateKey: Key, seed: Uint8Array): Promise
   if (typeof CryptoKey !== "undefined" && privateKey instanceof CryptoKey) {
     return getPublicKeyOf(privateKey, ["encapsulateBits"]);
   }
-  return suite.DeserializePublicKey(await composedXWingPublicKey(seed));
+  const publicKey = await suite.DeserializePublicKey(await composedXWingPublicKey(seed));
+  await confirmComposedPublicKey(privateKey, publicKey);
+  return publicKey;
 }
 
 function invalidInput(field: string): { readonly ok: false; readonly error: CryptoError } {
