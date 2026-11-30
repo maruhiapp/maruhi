@@ -65,7 +65,9 @@ export function userKeyFingerprintHexFromEncDigest(
   ).pipe(Effect.map(computedFingerprintHex));
 }
 
-export function encPubDigestHex(encPublicKey: Uint8Array): Effect.Effect<string, WrappedCryptoError> {
+export function encPubDigestHex(
+  encPublicKey: Uint8Array,
+): Effect.Effect<string, WrappedCryptoError> {
   return cryptoEffect(() => computeEncPublicKeyDigest(encPublicKey)).pipe(Effect.map(encodeHex));
 }
 

@@ -18,6 +18,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { DataRejection } from "../src/data.package/index.ts";
 import { dataRejectionError, unwrapDataOutcome } from "../src/data.package/index.ts";
+import { checkWrapRequestCount } from "../src/dek-wraps.ts";
 import {
   MAX_ACTIVE_ENVIRONMENTS,
   MAX_ACTIVE_VARIABLES_PER_ENVIRONMENT,
@@ -26,7 +27,6 @@ import {
   MAX_PROJECT_DEK_WRAP_ROWS,
   MAX_VARIABLE_ROWS_PER_ENVIRONMENT,
 } from "../src/policy.ts";
-import { checkWrapRequestCount } from "../src/dek-wraps.ts";
 import { wrapRowsExceeded } from "../src/quotas.ts";
 import { identityOf, vectorKeyOf, wrapDekForAll } from "./support/data-crypto.ts";
 import {

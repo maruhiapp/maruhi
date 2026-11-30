@@ -119,9 +119,7 @@ function manualDeletionGuidance(entryName: string, kind: KeychainKind): string {
 }
 
 function hasCurrentMasterKeyShape(value: Record<string, unknown>): boolean {
-  return ["suite", "encSkHex", "sigSkSeedHex"].every(
-    (field) => typeof value[field] === "string",
-  );
+  return ["suite", "encSkHex", "sigSkSeedHex"].every((field) => typeof value[field] === "string");
 }
 
 export function classifyUnreadableMasterKey(json: string): "corrupt" | "foreign" {

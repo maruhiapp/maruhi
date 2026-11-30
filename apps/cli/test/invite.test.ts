@@ -168,9 +168,7 @@ describe("invite link(§15-3 v3)", () => {
     ).toEqual({ kind: "rejected", reason: "unsupported-version" });
     expect(
       parseInviteAcceptInput(
-        Redacted.make(
-          inviteLinkText("https://maruhi.example", issued).replace("#v=3&", "#v=2&"),
-        ),
+        Redacted.make(inviteLinkText("https://maruhi.example", issued).replace("#v=3&", "#v=2&")),
       ),
     ).toEqual({ kind: "rejected", reason: "unsupported-version" });
     expect(

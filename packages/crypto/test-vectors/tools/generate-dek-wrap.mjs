@@ -57,11 +57,11 @@ const ekm = pat(0x90, 64);
 const ekm2 = pat(0xc0, 64);
 const aad = new Uint8Array(0);
 
-async function seal(infoBytes, recipientPk, ekm) {
+async function seal(infoBytes, recipientPk, sealEkm) {
   const sender = await suite.createSenderContext({
     recipientPublicKey: await suite.kem.deserializePublicKey(recipientPk.slice().buffer),
     info: infoBytes.slice().buffer,
-    ekm: ekm.slice().buffer,
+    ekm: sealEkm.slice().buffer,
   });
   const ct = new Uint8Array(await sender.seal(dek.slice().buffer, aad.slice().buffer));
   return { enc: new Uint8Array(sender.enc), ct };

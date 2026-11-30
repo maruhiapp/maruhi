@@ -360,7 +360,9 @@ describe("maruhi key recovery (issue / re-issue)", () => {
     expect(reserve.encPubHex).not.toBe(user.encPubHex);
     const reserves = await recordedReservesOf(env, maruhi.origin, user.userId);
     expect(reserves.map((entry) => entry.encPubHex)).toEqual([reserve.encPubHex]);
-    expect((await storedDeviceRecord(env, maruhi.origin, user.userId)).encPubHex).toBe(user.encPubHex);
+    expect((await storedDeviceRecord(env, maruhi.origin, user.userId)).encPubHex).toBe(
+      user.encPubHex,
+    );
   });
 
   it("when already registered (reserve key), opens the ledger first and re-issues with explicit notice that it is a replacement", async () => {
@@ -397,7 +399,9 @@ describe("maruhi key recovery (issue / re-issue)", () => {
     );
     const reserves = await recordedReservesOf(env, maruhi.origin, user.userId);
     expect(reserves.map((entry) => entry.keyFingerprintHex)).toEqual([reserveUser.fingerprintHex]);
-    expect((await storedDeviceRecord(env, maruhi.origin, user.userId)).encPubHex).toBe(user.encPubHex);
+    expect((await storedDeviceRecord(env, maruhi.origin, user.userId)).encPubHex).toBe(
+      user.encPubHex,
+    );
     expect([...env.keychain.values()].join("\n")).not.toContain(reserveUser.encSkHex);
   });
 
@@ -623,7 +627,9 @@ describe("maruhi key recover (restore)", () => {
     expect(env.errors.join("\n")).toContain(
       `Note: recorded ${user.fingerprintHex} on this machine as your reserve key`,
     );
-    expect((await storedDeviceRecord(env, maruhi.origin, user.userId)).encPubHex).not.toBe(user.encPubHex);
+    expect((await storedDeviceRecord(env, maruhi.origin, user.userId)).encPubHex).not.toBe(
+      user.encPubHex,
+    );
   });
 
   it("does not dead-end an unknown-suite blob; guides toward updating and re-registering", async () => {

@@ -506,9 +506,9 @@ export const importMasterKeys = Effect.fn("session.importMasterKeys")(function* 
   if (encSeed === null || sigSeed === null) {
     return yield* Effect.fail(new MasterKeyCorrupt());
   }
-  const encKeyPair = yield* cryptoEffect(() =>
-    importEncryptionPrivateSeed({ seed: encSeed }),
-  ).pipe(Effect.mapError(() => new MasterKeyCorrupt()));
+  const encKeyPair = yield* cryptoEffect(() => importEncryptionPrivateSeed({ seed: encSeed })).pipe(
+    Effect.mapError(() => new MasterKeyCorrupt()),
+  );
   const sigKeyPair = yield* cryptoEffect(() => importSigningPrivateSeed({ seed: sigSeed })).pipe(
     Effect.mapError(() => new MasterKeyCorrupt()),
   );

@@ -110,7 +110,10 @@ async function seedImportChecks(c: Checks): Promise<void> {
     );
   }
   const badSeed = await importEncryptionPrivateSeed({ seed: new Uint8Array(31) });
-  c.push("keys: seed import rejects bad length", !badSeed.ok && badSeed.error.kind === "InvalidInput");
+  c.push(
+    "keys: seed import rejects bad length",
+    !badSeed.ok && badSeed.error.kind === "InvalidInput",
+  );
   const badSigSeed = await importSigningPrivateSeed({ seed: new Uint8Array(31) });
   c.push(
     "keys: signing seed import rejects bad length",

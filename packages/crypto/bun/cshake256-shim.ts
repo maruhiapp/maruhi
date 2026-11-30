@@ -64,17 +64,14 @@ function isEmptyParameter(value: unknown): boolean {
   return false;
 }
 
+function isOutputBits(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0 && value % 8 === 0;
+}
+
 function outputBytes(params: CshakeParams): number {
   const lengths = [params.outputLength, params.length].filter((value) => value !== undefined);
   const [bits] = lengths;
-  if (
-    bits === undefined ||
-    typeof bits !== "number" ||
-    lengths.some((value) => value !== bits) ||
-    !Number.isSafeInteger(bits) ||
-    bits <= 0 ||
-    bits % 8 !== 0
-  ) {
+  if (!isOutputBits(bits) || lengths.some((value) => value !== bits)) {
     throw new DOMException(
       "cSHAKE256 needs one output length in bits, a positive multiple of 8",
       "OperationError",

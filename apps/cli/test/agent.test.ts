@@ -31,8 +31,8 @@ import {
 } from "../src/keychain.ts";
 import { formatRecoveryCode } from "../src/reserve.package/recovery-code.ts";
 import { buildChildEnvironment } from "../src/run.ts";
-import { loadedRecord } from "./support/ledger.ts";
 import { makeTestEnv, seedConfig } from "./support/env.ts";
+import { loadedRecord } from "./support/ledger.ts";
 import { type MockHandler, MockServer, onEndpoint } from "./support/server.ts";
 
 const describeSocket = platform() === "win32" ? describe.skip : describe;

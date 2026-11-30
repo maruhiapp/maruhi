@@ -20,9 +20,9 @@ import {
 import { makeFileOwnDeviceStore, ownDevicesPathOf } from "../src/own-devices.ts";
 import type { PrfPagePost } from "../src/passkey.package/passkey-page.ts";
 import { formatRecoveryCode } from "../src/reserve.package/recovery-code.ts";
-import { loadedRecord } from "./support/ledger.ts";
 import { appendableProjectHandlers, projectListHandlerOf } from "./support/chain-handler.ts";
 import { makeTestEnv, seedConfig, seedSession, type TestEnv } from "./support/env.ts";
+import { loadedRecord } from "./support/ledger.ts";
 import { type MockHandler, MockServer, onEndpoint } from "./support/server.ts";
 
 let owner: GeneratedIdentity;

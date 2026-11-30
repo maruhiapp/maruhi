@@ -260,6 +260,9 @@ async function handoffIdChecks(c: Checks): Promise<void> {
     ephemeralPublicKey: pub,
   });
   c.push("master-wrap: the relayed E.pub matches the carried request id", relayed.ok);
+}
+
+async function handoffSwapNegative(c: Checks): Promise<void> {
   const swap = negativeNamed("handoff-swapped-ephemeral-pub") as unknown as {
     readonly code_symbols: string;
     readonly served_ephemeral_pub_hex: string;
@@ -715,6 +718,7 @@ export async function masterKeyWrapChecks(): Promise<CheckResult[]> {
   await guardianGroupChecks(c, all3);
   const pair = await importPair(doc.ephemeral_keypair.pk_hex, doc.ephemeral_keypair.sk_hex);
   await handoffIdChecks(c);
+  await handoffSwapNegative(c);
   await handoffOpenChecks(c, pair);
   await aadNegativeChecks(c);
   await kekNegativeChecks(c);

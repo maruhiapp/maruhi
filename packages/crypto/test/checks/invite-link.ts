@@ -211,7 +211,10 @@ async function issueInvalidInputChecks(c: Checks): Promise<void> {
       name: "unsafe head seq",
       context: { ...contextOf(base), headSeq: Number.MAX_SAFE_INTEGER + 1 },
     },
-    { name: "short inviter enc pub", context: { ...contextOf(base), inviterEncPubDigestHex: "ab" } },
+    {
+      name: "short inviter enc pub",
+      context: { ...contextOf(base), inviterEncPubDigestHex: "ab" },
+    },
     { name: "short inviter sig pub", context: { ...contextOf(base), inviterSigPubHex: "ab" } },
     {
       name: "all scope with environments",
