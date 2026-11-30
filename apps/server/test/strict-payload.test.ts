@@ -49,7 +49,7 @@ const sendJson =
     });
 
 const unsignedEntry = (op: string, payload: Record<string, unknown>): Record<string, unknown> => ({
-  suite: "maruhi/v1",
+  suite: "maruhi/v2",
   seq: fixture.head.seq + 1,
   prevHashHex: fixture.head.hashHex,
   op,
@@ -64,7 +64,7 @@ const unsignedEnvStatement = (
     | { status: "active"; metaVersion: 1; prevMetaSigHashHex: "" }
     | { status: "active"; metaVersion: number; prevMetaSigHashHex: string },
 ): Record<string, unknown> => ({
-  suite: "maruhi/v1",
+  suite: "maruhi/v2",
   environmentId: ENV,
   name: "App",
   ...lifecycle,
@@ -109,7 +109,7 @@ describe("head-attestation submission (§16-1)", () => {
       bearer(token(OWNER)),
     );
     const status = await expectStrictReject(send, {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       chainHeadHashHex: fixture.head.hashHex,
       chainHeadSeq: fixture.head.seq,
       signatureHex: "00".repeat(64),
@@ -369,7 +369,7 @@ describe("DEK wrap registration (§12-6)", () => {
   it("register rejects an unknown field with 400 (root and nested wrap)", async () => {
     const send = sendJson("POST", dataUrl(`/environments/${ENV}/deks`), bearer(token(OWNER)));
     const wrap = {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       epoch: 1,
       recipientClass: "member",
       recipientUserId: OWNER,
@@ -387,7 +387,7 @@ describe("recovery-blob registration (§13-2)", () => {
   it("recovery put rejects an unknown field with 400 (clean body still succeeds)", async () => {
     const send = sendJson("PUT", `${BASE}/auth/recovery`, bearer(token(OWNER)));
     const status = await expectStrictReject(send, {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       nonceHex: "00".repeat(12),
       ciphertextHex: "ab".repeat(16),
     });

@@ -129,7 +129,7 @@ async function nextVariableStatement(input: {
   const last = varStatements.get(input.variableId);
   if (last === undefined) throw new Error(`no recorded statement for ${input.variableId}`);
   const statement = await signMetaStatement(identityOf(input.authorUserId), projectId, {
-    suite: "maruhi/v1" as const,
+    suite: "maruhi/v2" as const,
     environmentId: ENV,
     variableId: input.variableId,
     name: input.name,
@@ -597,7 +597,7 @@ describe("data events (§3.3) and gapless seq (§5.1)", () => {
       head: fixture.head,
     });
     const sessionManifest = await signManifest(identityOf(MEMBER), projectId, {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       environmentId: "env-audit-0002",
       epoch: 1,
       manifestVersion: 1,

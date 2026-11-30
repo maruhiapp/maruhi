@@ -241,7 +241,7 @@ describe("maruhi env create", () => {
     if (dek === undefined) throw new Error("missing dek");
     const matched = await verifyDekCommitment({
       context: {
-        suite: "maruhi/v1",
+        suite: "maruhi/v2",
         projectId: testProjectId(built.projectId),
         environmentId: testEnvironmentId("staging"),
         epoch: 1,
@@ -262,7 +262,7 @@ describe("maruhi env create", () => {
     expect(body.manifest.envMetaVersion).toBe(1);
     expect(body.manifest.envMetaSigHashHex).toBe(
       await distributedStatementHashOf(built.projectId, {
-        suite: "maruhi/v1",
+        suite: "maruhi/v2",
         environmentId: "staging",
         name: "Staging",
         status: "active",

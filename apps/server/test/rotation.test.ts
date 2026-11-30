@@ -293,7 +293,7 @@ describe("rotation-needed detection: remove_member (AUDIT_SPEC §4.1)", () => {
       name: "GAP_SECRET",
     });
     const gapDeleteStatement = await signMetaStatement(identityOf(OWNER), projectId, {
-      suite: "maruhi/v1" as const,
+      suite: "maruhi/v2" as const,
       environmentId: ENV,
       variableId: gapVar,
       name: "GAP_SECRET",
@@ -575,7 +575,7 @@ describe("rotation-needed detection: the revoke_server variant (AUDIT_SPEC §4.1
       },
     });
     const preDelete = await signMetaStatement(identityOf(OWNER), projectId, {
-      suite: "maruhi/v1" as const,
+      suite: "maruhi/v2" as const,
       environmentId: widenEnv,
       variableId: preVar,
       name: "PRE_WIDEN",
@@ -969,7 +969,7 @@ describe("the value range's ciphertext byte budget (§12-7 — VH)", () => {
   const row = (version: number, bytes: number) => ({
     variableId: testVariableId(VAR),
     version,
-    suite: "maruhi/v1" as const,
+    suite: "maruhi/v2" as const,
     epoch: 1,
     nonceHex: "00".repeat(12),
     ciphertextHex: "ab".repeat(bytes),

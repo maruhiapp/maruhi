@@ -129,7 +129,7 @@ export async function nextVariableStatement(input: {
     last.authorUserId,
   );
   return signMetaStatement(identityOf(input.authorUserId), projectId, {
-    suite: "maruhi/v1" as const,
+    suite: "maruhi/v2" as const,
     environmentId: input.environmentId ?? ENV,
     variableId: input.variableId,
     name: input.name,
@@ -198,7 +198,7 @@ export function unsignedVariableStatement(
   name: string,
 ): WireVariableMetaStatement {
   return {
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     environmentId: ENV,
     variableId,
     name,
@@ -213,7 +213,7 @@ export function unsignedVariableStatement(
 
 export function unsignedManifest(environmentId = ENV): WireEnvironmentManifest {
   return {
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     environmentId,
     epoch: 1,
     manifestVersion: 1,
@@ -238,7 +238,7 @@ export async function fakePayload(
   return (await signValueAt(
     identityOf(writerUserId),
     {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       aad: brandedAad(aad),
       nonceHex: "00".repeat(12),
       ciphertextHex: "ab".repeat(options?.ciphertextBytes ?? 48),
@@ -253,7 +253,7 @@ export async function fakePayload(
 
 export function unsignedPayload(aad: WireEncryptedPayload["aad"]): EncryptedPayload {
   return {
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     aad: brandedAad(aad),
     nonceHex: "00".repeat(12),
     ciphertextHex: "ab".repeat(48),
@@ -325,7 +325,7 @@ export async function variableStatementV3For(input: {
   readonly environmentId?: string;
 }): Promise<WireVariableMetaStatement> {
   return signMetaStatement(identityOf(input.authorUserId), projectId, {
-    suite: "maruhi/v1" as const,
+    suite: "maruhi/v2" as const,
     environmentId: input.environmentId ?? ENV,
     variableId: input.variableId,
     name: input.name,

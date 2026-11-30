@@ -38,7 +38,7 @@ async function storedServerWrap(info: ServerKeyInfo) {
   });
   if (!wrapped.ok) throw new Error("wrapDek failed");
   return {
-    suite: "maruhi/v1" as const,
+    suite: "maruhi/v2" as const,
     epoch: 1,
     encHex: encodeHex(wrapped.value.enc),
     ciphertextHex: encodeHex(wrapped.value.ciphertext),
@@ -134,7 +134,7 @@ describe("reseal's DEK hygiene", () => {
     const zeroizes = fillSpy.mock.calls.length;
     fillSpy.mockRestore();
     expect(leased).toHaveLength(1);
-    expect(leased[0]?.suite).toBe("maruhi/v1");
+    expect(leased[0]?.suite).toBe("maruhi/v2");
     expect(leased[0]?.epoch).toBe(1);
     expect(leased[0]?.encHex).toMatch(/^[0-9a-f]{64}$/);
     expect(leased[0]?.ciphertextHex).toMatch(/^[0-9a-f]+$/);
@@ -200,7 +200,7 @@ describe("reseal's DEK hygiene", () => {
         .reseal(
           resealInput([
             {
-              suite: "maruhi/v1",
+              suite: "maruhi/v2",
               epoch: 1,
               encHex: "aa".repeat(32),
               ciphertextHex: "bb".repeat(48),

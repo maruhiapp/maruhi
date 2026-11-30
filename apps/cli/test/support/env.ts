@@ -449,7 +449,7 @@ export function seedSession(env: TestEnv, origin: string, user: GeneratedIdentit
     expiresAtMs: 4_102_444_800_000,
   };
   const master: StoredMasterKey = {
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     encPubHex: user.encPubHex,
     encSkHex: Redacted.make(user.encSkHex),
     sigPubHex: user.sigPubHex,

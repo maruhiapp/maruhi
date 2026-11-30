@@ -26,8 +26,9 @@ import type { CheckResult } from "./checks/support.ts";
 import { valueSignatureChecks } from "./checks/value-signature.ts";
 import { variableChecks } from "./checks/variable.ts";
 import { vectorInventoryChecks } from "./checks/vector-inventory.ts";
+import { xwingKatChecks } from "./checks/xwing-kat.ts";
 
-const MIN_TOTAL_CHECKS = 2870;
+const MIN_TOTAL_CHECKS = 3028;
 const MAX_FLOOR_SLACK = 0.05;
 
 export async function runAllChecks(): Promise<CheckResult[]> {
@@ -45,6 +46,7 @@ export async function runAllChecks(): Promise<CheckResult[]> {
   groups.push(await leaseWrapChecks());
   groups.push(await sealedValueChecks());
   groups.push(await rfc9180Checks());
+  groups.push(await xwingKatChecks());
   groups.push(await chainChecks());
   groups.push(await chainNegativeChecks());
   groups.push(await chainHistoryChecks());

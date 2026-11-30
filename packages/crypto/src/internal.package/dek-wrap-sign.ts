@@ -8,8 +8,8 @@ import {
   verifyEd25519Over,
 } from "./validate.ts";
 
-const ENC_PUB_HEX_LENGTH = 32 * 2;
-const HPKE_ENC_HEX_LENGTH = 32 * 2;
+const ENC_PUB_HEX_LENGTH = 1216 * 2;
+const HPKE_ENC_HEX_LENGTH = 1120 * 2;
 const WRAP_CIPHERTEXT_HEX_LENGTH = 48 * 2;
 
 export interface DekWrapSignatureContext {

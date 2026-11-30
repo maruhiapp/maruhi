@@ -16,7 +16,7 @@ import type { ChainStore, StateCache } from "./do/chain-store.ts";
 import { MAX_ATTESTATIONS_PER_MEMBER_PER_WINDOW } from "./policy.ts";
 
 export interface HeadAttestationSubmissionInput {
-  readonly suite: "maruhi/v1";
+  readonly suite: "maruhi/v2";
   readonly chainHeadHashHex: string;
   readonly chainHeadSeq: number;
   readonly signatureHex: string;

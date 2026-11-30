@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./bun-shim": "./bun/cshake256-shim.ts",
     "./test-support": "./test/support/index.ts"
   },
   "scripts": {

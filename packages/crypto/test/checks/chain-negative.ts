@@ -151,7 +151,16 @@ function deletionTamperVariants(): readonly TamperVariant[] {
   ];
 }
 
-const FRESH_DEVICE_ENC_PUB_HEX = "1349ac6a06c18c9fb1cc6f15b1907ca645b45fe524716d690bb29f354dffa76e";
+// The fresh device's X-Wing key, as the reserve-key registration append carries it.
+const FRESH_DEVICE_ENC_PUB_HEX = (() => {
+  const append = vectorValidAppends.find((a) => a.name === "member-registers-reserve-key");
+  const encPubHex = (append?.entry.payload as { readonly enc_pub_hex?: string } | undefined)
+    ?.enc_pub_hex;
+  if (encPubHex === undefined) {
+    throw new Error("chain-entries.json: member-registers-reserve-key carries no enc_pub_hex");
+  }
+  return encPubHex;
+})();
 
 function deviceTamperVariants(): readonly TamperVariant[] {
   const chain = "device-ops";
@@ -671,7 +680,7 @@ function nextEntryBase(): Omit<UnsignedChainEntry, "op" | "payload"> {
     throw new Error("owner keys missing");
   }
   return {
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     seq: NEXT_SEQ,
     prevHashHex: "",
     actor: { userId: testUserId("user-owner-0001"), keyFingerprintHex: owner.key_fingerprint_hex },
@@ -1331,7 +1340,7 @@ async function regrantWideningCheck(c: Checks): Promise<void> {
     return;
   }
   const widened = await signAs("user-owner-0001", {
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     seq: 10,
     prevHashHex: vectorEntries[8]?.entry_hash_hex ?? "",
     actor: { userId: testUserId("user-owner-0001"), keyFingerprintHex: owner.key_fingerprint_hex },

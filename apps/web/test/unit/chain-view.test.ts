@@ -22,7 +22,7 @@ function base(): {
 } {
   seqCounter += 1;
   return {
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     seq: seqCounter,
     prevHashHex: HEX64,
     actor: { userId: testUserId("user_owner"), keyFingerprintHex: FP },

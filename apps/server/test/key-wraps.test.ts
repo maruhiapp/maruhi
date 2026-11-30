@@ -21,7 +21,7 @@ beforeEach(async () => {
   await resetAuthDb();
 });
 
-const WRAP = { suite: "maruhi/v1", nonceHex: "0f".repeat(12), ciphertextHex: "ab".repeat(64) };
+const WRAP = { suite: "maruhi/v2", nonceHex: "0f".repeat(12), ciphertextHex: "ab".repeat(64) };
 const ENC_PUB = "11".repeat(32);
 const FP = "22".repeat(16);
 const HPKE_ENC = "33".repeat(32);

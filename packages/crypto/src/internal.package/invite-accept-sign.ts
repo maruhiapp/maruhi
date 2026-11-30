@@ -11,6 +11,7 @@ import {
 } from "./validate.ts";
 
 const PUB_KEY_HEX_LENGTH = 32 * 2;
+const ENC_PUB_KEY_HEX_LENGTH = 1216 * 2;
 
 export interface InviteAcceptSignatureContext {
   readonly suite: string;
@@ -31,7 +32,7 @@ function contextInvalidField(context: InviteAcceptSignatureContext): string | nu
   if (!isLowercaseHexOfLength(context.linkPubHex, PUB_KEY_HEX_LENGTH)) {
     return "context linkPubHex";
   }
-  if (!isLowercaseHexOfLength(context.inviteeEncPubHex, PUB_KEY_HEX_LENGTH)) {
+  if (!isLowercaseHexOfLength(context.inviteeEncPubHex, ENC_PUB_KEY_HEX_LENGTH)) {
     return "context inviteeEncPubHex";
   }
   if (!isLowercaseHexOfLength(context.inviteeSigPubHex, PUB_KEY_HEX_LENGTH)) {

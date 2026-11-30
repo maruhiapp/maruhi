@@ -315,7 +315,7 @@ export const guardianAddOp = Effect.fn("guardian.guardianAddOp")(function* (inpu
       payload: {
         groupId,
         mode: input.mode,
-        wrap: { suite: "maruhi/v1", ...prepared.wrap },
+        wrap: { suite: "maruhi/v2", ...prepared.wrap },
         shares: prepared.shares,
       },
     })

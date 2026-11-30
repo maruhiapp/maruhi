@@ -175,7 +175,7 @@ function unsupportedLayoutFields(layoutVersion: 2 | 4): Record<string, unknown> 
 
 function unsupportedLayoutStatement(layoutVersion: 2 | 4 = 4): Record<string, unknown> {
   return {
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     environmentId: ENV,
     variableId: VAR,
     name: "API_KEY",
@@ -237,7 +237,7 @@ describe("unsupported layouts (§12-2 — ruling CR)", () => {
     const dek = await createEnvironmentOk(fixture, ENV, "App");
     await createVariableOk(dek, VAR, "DATABASE_URL", "postgres://alpha");
     const successor = {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       environmentId: ENV,
       variableId: VAR,
       name: "DATABASE_URL",

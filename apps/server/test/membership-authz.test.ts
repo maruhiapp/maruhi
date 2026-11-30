@@ -66,7 +66,7 @@ describe("chain-API authorization (AUTH_SPEC §11)", () => {
     const genesis = vectorEntries[0];
     if (genesis === undefined) throw new Error("missing genesis vector");
     const forged: ChainEntry = {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       seq: 2,
       prevHashHex: genesis.entry_hash_hex,
       op: "remove_member",

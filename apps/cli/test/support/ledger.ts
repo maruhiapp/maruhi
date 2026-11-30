@@ -9,7 +9,7 @@ import { type MockHandler, onEndpoint } from "./server.ts";
 
 export function storedMasterRecord(user: GeneratedIdentity): StoredMasterKey {
   return {
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     encPubHex: user.encPubHex,
     encSkHex: Redacted.make(user.encSkHex),
     sigPubHex: user.sigPubHex,
@@ -37,7 +37,7 @@ export async function ledgerHandlerFor(
   const handler = onEndpoint("auth.recoveryGet", () => ({
     status: 200,
     json: {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       nonceHex: Buffer.from(wrapped.value.nonce).toString("hex"),
       ciphertextHex: Buffer.from(wrapped.value.ciphertext).toString("hex"),
       updatedAtMs: 1754006400000,

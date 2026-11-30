@@ -6,8 +6,8 @@ import { constantTimeEqual, randomHex } from "../ids.ts";
 
 export const CLI_FLOW_TTL_MS = 15 * 60 * 1000;
 
-const FLOW_TOKEN_DOMAIN = "maruhi/v1/cli-flow-token";
-const VSIG_DOMAIN = "maruhi/v1/cli-verify-url";
+const FLOW_TOKEN_DOMAIN = "maruhi/v2/cli-flow-token";
+const VSIG_DOMAIN = "maruhi/v2/cli-verify-url";
 
 const FLOW_TOKEN_VERSION = "v1";
 const SIGNING_KEY_BYTES = 32;

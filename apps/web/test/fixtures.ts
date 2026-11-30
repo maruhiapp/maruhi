@@ -60,7 +60,7 @@ export const chainFixture: ChainSnapshot = {
   headHashHex: HEX64,
   entries: [
     {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       seq: 1,
       prevHashHex: "00".repeat(32),
       actor: { userId: USER_E2E, keyFingerprintHex: FP },
@@ -70,7 +70,7 @@ export const chainFixture: ChainSnapshot = {
       payload: { encPubHex: HEX64, sigPubHex: HEX64 },
     },
     {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       seq: 2,
       prevHashHex: HEX64,
       actor: { userId: USER_E2E, keyFingerprintHex: FP },
@@ -87,7 +87,7 @@ export const chainFixture: ChainSnapshot = {
       },
     },
     {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       seq: 3,
       prevHashHex: HEX64,
       actor: { userId: USER_E2E, keyFingerprintHex: FP },
@@ -102,7 +102,7 @@ export const chainFixture: ChainSnapshot = {
       },
     },
     {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       seq: 4,
       prevHashHex: HEX64,
       actor: { userId: USER_E2E, keyFingerprintHex: FP_D2 },
@@ -112,7 +112,7 @@ export const chainFixture: ChainSnapshot = {
       payload: { ...KEYS_R, roleCap: "owner", scopeKind: "all", scopeEnvironmentIds: [] },
     },
     {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       seq: 5,
       prevHashHex: HEX64,
       actor: { userId: USER_E2E, keyFingerprintHex: FP },
@@ -131,7 +131,7 @@ export const chainWithUnreadableEntry: ChainSnapshot = {
   entries: [
     ...chainFixture.entries,
     {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       seq: 6,
       prevHashHex: HEX64,
       actor: { userId: USER_E2E, keyFingerprintHex: FP },
@@ -144,7 +144,7 @@ export const chainWithUnreadableEntry: ChainSnapshot = {
 };
 
 const environmentStatement = {
-  suite: "maruhi/v1",
+  suite: "maruhi/v2",
   environmentId: ENV_PRODUCTION,
   name: "production",
   chainHeadHashHex: HEX64,
@@ -177,7 +177,7 @@ export const metadataPullFixture: EnvironmentMetadataPull = {
   ],
   deletedVariables: [],
   manifest: {
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     environmentId: ENV_PRODUCTION,
     epoch: 1,
     manifestVersion: 1,

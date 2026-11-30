@@ -64,7 +64,7 @@ const hex = (value: string): Uint8Array => {
 
 function recordOf(user: GeneratedIdentity): StoredMasterKey {
   return {
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     encPubHex: user.encPubHex,
     encSkHex: Redacted.make(user.encSkHex),
     sigPubHex: user.sigPubHex,
@@ -226,7 +226,7 @@ function groupHandler(wrap: {
     json: {
       groupId: GROUP_ID,
       mode: "any",
-      wrap: { suite: "maruhi/v1", ...wrap },
+      wrap: { suite: "maruhi/v2", ...wrap },
       createdAtMs: 1754006400000,
     },
   }));

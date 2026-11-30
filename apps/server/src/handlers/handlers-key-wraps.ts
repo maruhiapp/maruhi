@@ -289,7 +289,7 @@ export const keyWrapsLive = HttpApiBuilder.group(maruhiApi, "keyWraps", (handler
         if (record === null) {
           return yield* Effect.fail(new KeyWrapNotFoundError());
         }
-        if (record.wrap.suite !== "maruhi/v1") {
+        if (record.wrap.suite !== "maruhi/v2") {
           return yield* Effect.die(new Error("stored passkey wrap has an unknown suite"));
         }
         yield* rateLimited(
@@ -310,7 +310,7 @@ export const keyWrapsLive = HttpApiBuilder.group(maruhiApi, "keyWraps", (handler
         return {
           wrapId: record.wrapId,
           wrap: {
-            suite: "maruhi/v1" as const,
+            suite: "maruhi/v2" as const,
             nonceHex: record.wrap.nonceHex,
             ciphertextHex: record.wrap.ciphertextHex,
           },
@@ -388,7 +388,7 @@ export const keyWrapsLive = HttpApiBuilder.group(maruhiApi, "keyWraps", (handler
         if (group === null) {
           return yield* Effect.fail(new KeyWrapNotFoundError());
         }
-        if (group.wrap.suite !== "maruhi/v1") {
+        if (group.wrap.suite !== "maruhi/v2") {
           return yield* Effect.die(new Error("stored guardian wrap has an unknown suite"));
         }
         yield* rateLimited(
@@ -409,7 +409,7 @@ export const keyWrapsLive = HttpApiBuilder.group(maruhiApi, "keyWraps", (handler
           groupId: group.groupId,
           mode: group.mode,
           wrap: {
-            suite: "maruhi/v1" as const,
+            suite: "maruhi/v2" as const,
             nonceHex: group.wrap.nonceHex,
             ciphertextHex: group.wrap.ciphertextHex,
           },

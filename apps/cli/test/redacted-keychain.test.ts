@@ -44,7 +44,7 @@ async function start(handlers: readonly MockHandler[]): Promise<MockServer> {
 
 function masterRecordJson(overrides: Record<string, string>): string {
   return JSON.stringify({
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     encPubHex: "aa".repeat(32),
     encSkHex: "bb".repeat(32),
     sigPubHex: "cc".repeat(32),
@@ -301,10 +301,10 @@ describe("the keychain round trip is not broken by redacted serialization", () =
   });
 
   it("a master key record written by a future version is never advised for deletion", () => {
-    const future = JSON.stringify({ suite: "maruhi/v2", kemPubHex: "aa", kemSkHex: "bb" });
+    const future = JSON.stringify({ suite: "maruhi/v3", kemPubHex: "aa", kemSkHex: "bb" });
     expect(parseStoredMasterKey(future)).toBeNull();
     expect(classifyUnreadableMasterKey(future)).toBe("foreign");
-    const message = foreignMasterKeyMessage("maruhi/v2", "master::https://x::u1", "os-keychain");
+    const message = foreignMasterKeyMessage("maruhi/v3", "master::https://x::u1", "os-keychain");
     expect(message).toContain("keep this record");
     expect(message).toContain("Copy down the value first");
     expect(message).toContain("you can put it back");
@@ -315,10 +315,10 @@ describe("the keychain round trip is not broken by redacted serialization", () =
     expect(message).toContain("the unescaped form");
     expect(classifyUnreadableMasterKey("not json")).toBe("corrupt");
     expect(classifyUnreadableMasterKey(masterRecordJson({ encSkHex: "" }))).toBe("corrupt");
-    expect(classifyUnreadableMasterKey('{"suite":"maruhi/v1","keys":{"enc":"aa"}}')).toBe(
+    expect(classifyUnreadableMasterKey('{"suite":"maruhi/v2","keys":{"enc":"aa"}}')).toBe(
       "foreign",
     );
-    expect(classifyUnreadableMasterKey('{"key":{"suite":"maruhi/v2"}}')).toBe("foreign");
+    expect(classifyUnreadableMasterKey('{"key":{"suite":"maruhi/v3"}}')).toBe("foreign");
     expect(classifyUnreadableMasterKey("{}")).toBe("foreign");
     for (const scalar of ["null", "123", '"str"', "true"]) {
       expect(classifyUnreadableMasterKey(scalar)).toBe("corrupt");
@@ -346,7 +346,7 @@ describe("the keychain round trip is not broken by redacted serialization", () =
     env.keychain.set(
       entryName,
       JSON.stringify({
-        suite: "maruhi/v1",
+        suite: "maruhi/v2",
         encPubHex: "zz",
         encSkHex: "",
         sigPubHex: "zz",

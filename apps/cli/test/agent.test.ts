@@ -659,7 +659,7 @@ describeSocket("maruhi agent status", () => {
       agent.set(
         masterKeyEntryName("https://maruhi.test", testUserId("user-0001")),
         JSON.stringify({
-          suite: "maruhi/v1",
+          suite: "maruhi/v2",
           encPubHex: "zz",
           encSkHex: "zz",
           sigPubHex: "zz",
@@ -711,7 +711,7 @@ describeSocket("maruhi agent status", () => {
 
 function storedMasterRecord(user: GeneratedIdentity): StoredMasterKey {
   return {
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     encPubHex: user.encPubHex,
     encSkHex: Redacted.make(user.encSkHex),
     sigPubHex: user.sigPubHex,
@@ -735,7 +735,7 @@ async function wrappedBlobHandler(
   const handler = onEndpoint("auth.recoveryGet", () => ({
     status: 200,
     json: {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       nonceHex: Buffer.from(wrapped.value.nonce).toString("hex"),
       ciphertextHex: Buffer.from(wrapped.value.ciphertext).toString("hex"),
       updatedAtMs: 1754006400000,

@@ -399,7 +399,7 @@ describe("declared creation and activation (§12-5)", () => {
   it("the creation composite cannot create a deleted (a wire-shape 400 — §12-5's acceptance surface is authoritative)", async () => {
     await createEnvironmentOk(fixture, ENV, "App");
     const statement = {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       environmentId: ENV,
       variableId: VAR,
       name: "API_KEY",

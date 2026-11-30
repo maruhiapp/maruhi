@@ -56,7 +56,7 @@ export async function checkpointDigestChecks(): Promise<CheckResult[]> {
       `checkpoint-digest ${digestCase.name}: selection keeps active entries only`,
       JSON.stringify(selected) === JSON.stringify(expected),
     );
-    const computed = await computeEnvValuesDigest("maruhi/v1", selected);
+    const computed = await computeEnvValuesDigest("maruhi/v2", selected);
     c.push(
       `checkpoint-digest ${digestCase.name}: digest over selected entries`,
       computed.ok && computed.value === digestCase.values_digest_hex,
@@ -64,7 +64,7 @@ export async function checkpointDigestChecks(): Promise<CheckResult[]> {
     );
   }
   const allDeclared = cases.find((digestCase) => digestCase.name === "all-declared-empty");
-  const emptySet = await computeEnvValuesDigest("maruhi/v1", []);
+  const emptySet = await computeEnvValuesDigest("maruhi/v2", []);
   c.push(
     "checkpoint-digest all-declared-empty: equals the empty-set digest",
     allDeclared !== undefined && emptySet.ok && emptySet.value === allDeclared.values_digest_hex,

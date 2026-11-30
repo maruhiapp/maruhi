@@ -269,7 +269,7 @@ async function leaseWrapFor(input: {
     throw new Error("lease wrap failed");
   }
   return {
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     epoch: input.epoch,
     encHex: encodeHex(wrapped.value.enc),
     ciphertextHex: encodeHex(wrapped.value.ciphertext),
@@ -327,7 +327,7 @@ async function leaseResponseFor(
     leases:
       overrides?.garbageLeases === true
         ? [1, 2].map((epoch) => ({
-            suite: "maruhi/v1",
+            suite: "maruhi/v2",
             epoch,
             encHex: "ab".repeat(32),
             ciphertextHex: "cd".repeat(48),

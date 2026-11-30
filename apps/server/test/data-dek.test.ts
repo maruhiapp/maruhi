@@ -170,7 +170,7 @@ describe("DEK distribution and backfill for new members (§12-6 / CRYPTO_SPEC §
       head: fixture.head,
     });
     const manifest = await signManifest(identityOf(OWNER), projectId, {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       environmentId: ENV,
       epoch: 1,
       manifestVersion: 1,

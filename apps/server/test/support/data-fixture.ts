@@ -171,7 +171,7 @@ export async function createEnvironmentStatement(input: {
   readonly head: { readonly seq: number; readonly hashHex: string };
 }): Promise<WireEnvironmentMetaStatement> {
   return signMetaStatement(identityOf(input.authorUserId), projectId, {
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     environmentId: input.environmentId,
     name: input.name,
     status: "active" as const,
@@ -199,7 +199,7 @@ export async function nextEnvironmentManifest(
       ? ""
       : await manifestSignedBytesHashOf(projectId, last.manifest, last.issuerUserId);
   return signManifest(identityOf(input.issuerUserId), projectId, {
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     environmentId: input.environmentId,
     epoch: input.epoch,
     manifestVersion: (last?.manifest.manifestVersion ?? 0) + 1,
@@ -343,7 +343,7 @@ export async function createEnvironmentComposite(
   const manifest =
     input.manifest ??
     (await signManifest(identityOf(actorUserId), projectId, {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       environmentId: input.environmentId,
       epoch: 1,
       manifestVersion: 1,
@@ -413,7 +413,7 @@ async function nextEnvironmentStatement(
     last.authorUserId,
   );
   return signMetaStatement(identityOf(input.authorUserId), projectId, {
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     environmentId: input.environmentId,
     name: input.name,
     status: input.status,
@@ -478,7 +478,7 @@ export function unsignedDeleteEnvironmentBody(
   return {
     parentHeadHashHex: fixture.head.hashHex,
     entry: {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       seq: fixture.head.seq + 1,
       prevHashHex: fixture.head.hashHex,
       op: "delete_environment",

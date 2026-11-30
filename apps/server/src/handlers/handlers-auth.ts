@@ -327,7 +327,7 @@ export const authLive = HttpApiBuilder.group(maruhiApi, "auth", (handlers) =>
         if (wrap === null) {
           return yield* Effect.fail(new RecoveryWrapNotFoundError());
         }
-        if (wrap.suite !== "maruhi/v1") {
+        if (wrap.suite !== "maruhi/v2") {
           return yield* Effect.die(new Error("stored recovery wrap has an unknown suite"));
         }
         const decision = yield* recovery.recordFetch(
@@ -341,7 +341,7 @@ export const authLive = HttpApiBuilder.group(maruhiApi, "auth", (handlers) =>
           );
         }
         return {
-          suite: "maruhi/v1" as const,
+          suite: "maruhi/v2" as const,
           nonceHex: wrap.nonceHex,
           ciphertextHex: wrap.ciphertextHex,
           updatedAtMs: wrap.updatedAtMs,

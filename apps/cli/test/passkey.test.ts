@@ -156,7 +156,7 @@ const hex = (value: string): Uint8Array => {
 
 function serializedRecordOf(user: GeneratedIdentity): string {
   return serializeStoredMasterKey({
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     encPubHex: user.encPubHex,
     encSkHex: Redacted.make(user.encSkHex),
     sigPubHex: user.sigPubHex,
@@ -187,7 +187,7 @@ async function ledgerFor(user: GeneratedIdentity): Promise<Ledger> {
   const handler = onEndpoint("auth.recoveryGet", () => ({
     status: 200,
     json: {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       nonceHex: Buffer.from(wrapped.value.nonce).toString("hex"),
       ciphertextHex: Buffer.from(wrapped.value.ciphertext).toString("hex"),
       updatedAtMs: 1754006400000,
@@ -240,7 +240,7 @@ describe("maruhi key seal passkey (registration)", () => {
     expect(registration.credentialIdHex).toBe(CREDENTIAL_HEX);
     expect(registration.prfSaltHex).toMatch(/^[0-9a-f]{64}$/);
     expect(registration.label).toBe("MacBook Touch ID");
-    expect(registration.wrap.suite).toBe("maruhi/v1");
+    expect(registration.wrap.suite).toBe("maruhi/v2");
     const kek = await derivePasskeyKek(hex(PRF_HEX));
     if (!kek.ok) throw new Error("kek");
     const opened = await unwrapMasterBlob({
@@ -562,7 +562,7 @@ describe("maruhi key recover --passkey (recovery)", () => {
     expect(stored).not.toContain(reserve.encPubHex);
     const device = parseStoredMasterKey(stored ?? "");
     if (device === null) throw new Error("expected a well-formed device-key record");
-    expect(device.suite).toBe("maruhi/v1");
+    expect(device.suite).toBe("maruhi/v2");
     expect(device.encPubHex).toMatch(/^[0-9a-f]{64}$/);
     expect(device.sigPubHex).toMatch(/^[0-9a-f]{64}$/);
     expect(env.logs[0]).toBe("Generated this device's key and stored it in the OS keychain");

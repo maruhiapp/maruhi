@@ -12,7 +12,7 @@ export function projectIdOf(chain: { readonly genesisHashHex: string }): Project
 
 export type DataActor = AuditActor;
 
-export type WireSuite = "maruhi/v1";
+export type WireSuite = "maruhi/v2";
 
 export type DekRecipientClass = "member" | "server";
 

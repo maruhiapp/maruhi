@@ -5,13 +5,12 @@ import {
   type EncryptionKeyPair,
   generateDek,
   generateEncryptionKeyPair,
-  importEncryptionKeyPair,
   unwrapDek,
   wrapDek,
 } from "../../src/index.ts";
 import dekWrapVectors from "../../test-vectors/dek-wrap.json" with { type: "json" };
 import { testEnvironmentId, testProjectId, testUserId } from "../support/fixture.ts";
-import { type CheckResult, Checks, fromHex, toHex } from "./support.ts";
+import { type CheckResult, Checks, fromHex, importVectorKeyPair, toHex } from "./support.ts";
 
 function fixtureString(value: string | undefined, name: string): string {
   if (value === undefined) {
@@ -56,14 +55,14 @@ function serverContext(): DekWrapContext {
 }
 
 async function recipientKeyPair() {
-  return importEncryptionKeyPair({
+  return importVectorKeyPair({
     publicKey: fromHex(dekWrapVectors.recipient_keypair.pkRm_hex),
     privateKey: fromHex(dekWrapVectors.recipient_keypair.skRm_hex),
   });
 }
 
 async function serverKeyPair() {
-  return importEncryptionKeyPair({
+  return importVectorKeyPair({
     publicKey: fromHex(dekWrapVectors.server_keypair.pkSm_hex),
     privateKey: fromHex(dekWrapVectors.server_keypair.skSm_hex),
   });

@@ -14,13 +14,13 @@ import {
   type GuardianMode,
   type GuardianWrapContext,
   type HandoffWrapContext,
-  importEncryptionKeyPair,
   joinGuardianShares,
   type MasterWrapContext,
   openGuardianShare,
   openHandoffValue,
   sealGuardianShare,
   sealHandoffValue,
+  verifyHandoffEphemeralKey,
   splitGuardianKek,
   unwrapMasterBlob,
   wrapMasterBlob,
@@ -28,7 +28,7 @@ import {
 import masterWrapVectors from "../../test-vectors/master-key-wrap.json" with { type: "json" };
 import recoveryVectors from "../../test-vectors/recovery-wrap.json" with { type: "json" };
 import { testUserId } from "../support/fixture.ts";
-import { type CheckResult, Checks, fromHex, toHex } from "./support.ts";
+import { type CheckResult, Checks, fromHex, importVectorKeyPair, toHex } from "./support.ts";
 
 const doc = masterWrapVectors;
 const userId = testUserId(doc.user_id);
@@ -124,7 +124,7 @@ const handoffContext = (h: HandoffVector): HandoffWrapContext => ({
 });
 
 async function importPair(pk: string, sk: string): Promise<EncryptionKeyPair> {
-  const pair = await importEncryptionKeyPair({ publicKey: fromHex(pk), privateKey: fromHex(sk) });
+  const pair = await importVectorKeyPair({ publicKey: fromHex(pk), privateKey: fromHex(sk) });
   if (!pair.ok) {
     throw new Error("master-key-wrap.json: key import failed");
   }
@@ -241,19 +241,39 @@ async function handoffIdChecks(c: Checks): Promise<void> {
       otherId.value === doc.handoff.other_ephemeral.request_id_hex &&
       otherId.value !== doc.handoff.request_id_hex,
   );
-  const code = await encodeHandoffCode(pub);
+  const code = await encodeHandoffCode(doc.handoff.request_id_hex);
   c.push("master-wrap: handoff code encoding", code.ok && code.value === doc.handoff.code.display);
   const decoded = await decodeHandoffCode(doc.handoff.code.display);
   c.push(
     "master-wrap: handoff code decoding",
-    decoded.ok && toHex(decoded.value) === doc.handoff.ephemeral_pub_hex,
+    decoded.ok && decoded.value === doc.handoff.request_id_hex,
   );
   const lenient = await decodeHandoffCode(
     ` ${doc.handoff.code.symbols.toLowerCase().replace(/(.{8})/g, "$1 ")} `,
   );
   c.push(
     "master-wrap: handoff code lenient input",
-    lenient.ok && toHex(lenient.value) === doc.handoff.ephemeral_pub_hex,
+    lenient.ok && lenient.value === doc.handoff.request_id_hex,
+  );
+  const relayed = await verifyHandoffEphemeralKey({
+    requestIdHex: doc.handoff.request_id_hex,
+    ephemeralPublicKey: pub,
+  });
+  c.push("master-wrap: the relayed E.pub matches the carried request id", relayed.ok);
+  const swap = negativeNamed("handoff-swapped-ephemeral-pub") as unknown as {
+    readonly code_symbols: string;
+    readonly served_ephemeral_pub_hex: string;
+  };
+  const carried = await decodeHandoffCode(swap.code_symbols);
+  const swapped = carried.ok
+    ? await verifyHandoffEphemeralKey({
+        requestIdHex: carried.value,
+        ephemeralPublicKey: fromHex(swap.served_ephemeral_pub_hex),
+      })
+    : null;
+  c.push(
+    "master-wrap negative: handoff-swapped-ephemeral-pub",
+    swapped !== null && !swapped.ok && swapped.error.kind === "InvalidInput",
   );
 }
 
@@ -520,9 +540,13 @@ async function invalidInputChecks(c: Checks): Promise<void> {
     "master-wrap invalid input: share / handoff context",
     contexts.every((r) => !r.ok && r.error.kind === "InvalidInput"),
   );
-  const badPub = await encodeHandoffCode(new Uint8Array(31));
-  const badId = await computeHandoffRequestId(new Uint8Array(33));
-  c.push("master-wrap invalid input: ephemeral public key length", !badPub.ok && !badId.ok);
+  const badCode = await encodeHandoffCode("ab".repeat(31));
+  const upperCode = await encodeHandoffCode("AB".repeat(32));
+  const badId = await computeHandoffRequestId(new Uint8Array(32));
+  c.push(
+    "master-wrap invalid input: request id form / ephemeral public key length",
+    !badCode.ok && !upperCode.ok && !badId.ok,
+  );
 }
 
 async function passkeyRoundtrip(c: Checks): Promise<void> {
@@ -631,13 +655,20 @@ async function guardianRoundtrip(c: Checks, mode: GuardianMode): Promise<void> {
 }
 
 async function codeRoundtrip(pub: Uint8Array): Promise<string | null> {
-  const code = await encodeHandoffCode(pub);
-  const decoded = code.ok ? await decodeHandoffCode(code.value) : null;
-  if (okHex(decoded) !== toHex(pub) || decoded?.ok !== true) {
+  const requestId = await computeHandoffRequestId(pub);
+  if (!requestId.ok) {
     return null;
   }
-  const requestId = await computeHandoffRequestId(decoded.value);
-  return requestId.ok ? requestId.value : null;
+  const code = await encodeHandoffCode(requestId.value);
+  const decoded = code.ok ? await decodeHandoffCode(code.value) : null;
+  if (decoded?.ok !== true || decoded.value !== requestId.value) {
+    return null;
+  }
+  const relayed = await verifyHandoffEphemeralKey({
+    requestIdHex: decoded.value,
+    ephemeralPublicKey: pub,
+  });
+  return relayed.ok ? decoded.value : null;
 }
 
 async function handoffRoundtrip(c: Checks): Promise<void> {

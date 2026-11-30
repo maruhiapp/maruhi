@@ -1,17 +1,19 @@
 import {
+  computeEncPublicKeyDigest,
   computeServerKeyFingerprint,
   computeUserKeyFingerprint,
-  deriveEncryptionKeyPair,
-  exportEncryptionPrivateKey,
+  computeUserKeyFingerprintFromEncDigest,
+  exportEncryptionPrivateSeed,
   exportEncryptionPublicKey,
   exportSigningPrivateSeed,
   exportSigningPublicKey,
   generateDek,
   generateEncryptionKeyPair,
   generateSigningKeyPair,
-  importEncryptionKeyPair,
+  importEncryptionPrivateSeed,
   importEncryptionPublicKey,
   importSigningKeyPair,
+  importSigningPrivateSeed,
   importSigningPublicKey,
   unwrapDek,
   wrapDek,
@@ -19,12 +21,13 @@ import {
 import chainVectors from "../../test-vectors/chain-entries.json" with { type: "json" };
 import dekWrapVectors from "../../test-vectors/dek-wrap.json" with { type: "json" };
 import { testEnvironmentId, testProjectId, testUserId } from "../support/fixture.ts";
-import { type CheckResult, Checks, fromHex, toHex } from "./support.ts";
+import { type CheckResult, Checks, fromHex, importVectorKeyPair, toHex } from "./support.ts";
 
 interface VectorUserKeys {
   readonly enc_sk_seed_hex: string;
   readonly sig_sk_seed_hex: string;
   readonly enc_pub_hex: string;
+  readonly enc_pub_digest_hex: string;
   readonly sig_pub_hex: string;
   readonly key_fingerprint_hex: string;
 }
@@ -41,6 +44,19 @@ async function fingerprintChecks(c: Checks): Promise<void> {
       `keys: user fingerprint ${userId}`,
       fp.ok && toHex(fp.value) === keys.key_fingerprint_hex,
     );
+    const digest = await computeEncPublicKeyDigest(fromHex(keys.enc_pub_hex));
+    c.push(
+      `keys: enc public key digest ${userId}`,
+      digest.ok && toHex(digest.value) === keys.enc_pub_digest_hex,
+    );
+    const fromDigest = await computeUserKeyFingerprintFromEncDigest(
+      fromHex(keys.enc_pub_digest_hex),
+      fromHex(keys.sig_pub_hex),
+    );
+    c.push(
+      `keys: user fingerprint from the enc digest ${userId}`,
+      fromDigest.ok && toHex(fromDigest.value) === keys.key_fingerprint_hex,
+    );
   }
 
   const server = chainVectors.server_key;
@@ -50,31 +66,56 @@ async function fingerprintChecks(c: Checks): Promise<void> {
     serverFp.ok && toHex(serverFp.value) === server.key_fingerprint_hex,
   );
 
-  const bad = await computeUserKeyFingerprint(new Uint8Array(31), new Uint8Array(32));
+  const bad = await computeUserKeyFingerprint(new Uint8Array(32), new Uint8Array(32));
   c.push("keys: fingerprint rejects bad length", !bad.ok && bad.error.kind === "InvalidInput");
+  const badDigest = await computeUserKeyFingerprintFromEncDigest(
+    new Uint8Array(1216),
+    new Uint8Array(32),
+  );
+  c.push(
+    "keys: fingerprint from digest rejects a full key",
+    !badDigest.ok && badDigest.error.kind === "InvalidInput",
+  );
 }
 
-async function deriveChecks(c: Checks): Promise<void> {
+async function seedImportChecks(c: Checks): Promise<void> {
   const serverKeys = dekWrapVectors.server_keypair;
-  const derived = await deriveEncryptionKeyPair({ ikm: fromHex(serverKeys.ikmS_hex) });
-  if (!derived.ok) {
-    c.push("keys: derive server keypair from ikm", false, "derive failed");
+  const imported = await importEncryptionPrivateSeed({ seed: fromHex(serverKeys.skSm_hex) });
+  if (!imported.ok) {
+    c.push("keys: server keypair from its seed", false, "import failed");
   } else {
-    const pub = await exportEncryptionPublicKey(derived.value.publicKey);
+    const pub = await exportEncryptionPublicKey(imported.value.publicKey);
     const fp = await computeServerKeyFingerprint(pub);
-    c.push("keys: derive server keypair from ikm", toHex(pub) === serverKeys.pkSm_hex);
+    c.push("keys: server keypair from its seed", toHex(pub) === serverKeys.pkSm_hex);
     c.push(
-      "keys: derived server fingerprint",
+      "keys: server fingerprint from the seed's public key",
       fp.ok && toHex(fp.value) === serverKeys.server_key_fingerprint_hex,
     );
-    const denied = await exportEncryptionPrivateKey(derived.value.privateKey);
+    const denied = await exportEncryptionPrivateSeed(imported.value.privateKey);
     c.push(
-      "keys: derived private key is non-extractable by default",
+      "keys: imported private key is non-extractable by default",
       !denied.ok && denied.error.kind === "KeyExportFailed",
     );
   }
-  const badIkm = await deriveEncryptionKeyPair({ ikm: new Uint8Array(31) });
-  c.push("keys: derive rejects bad ikm length", !badIkm.ok && badIkm.error.kind === "InvalidInput");
+  for (const [userId, keys] of Object.entries(users)) {
+    const pair = await importEncryptionPrivateSeed({ seed: fromHex(keys.enc_sk_seed_hex) });
+    c.push(
+      `keys: enc public key recomputed from the seed ${userId}`,
+      pair.ok && toHex(await exportEncryptionPublicKey(pair.value.publicKey)) === keys.enc_pub_hex,
+    );
+    const sig = await importSigningPrivateSeed({ seed: fromHex(keys.sig_sk_seed_hex) });
+    c.push(
+      `keys: sig public key recomputed from the seed ${userId}`,
+      sig.ok && toHex(await exportSigningPublicKey(sig.value.publicKey)) === keys.sig_pub_hex,
+    );
+  }
+  const badSeed = await importEncryptionPrivateSeed({ seed: new Uint8Array(31) });
+  c.push("keys: seed import rejects bad length", !badSeed.ok && badSeed.error.kind === "InvalidInput");
+  const badSigSeed = await importSigningPrivateSeed({ seed: new Uint8Array(31) });
+  c.push(
+    "keys: signing seed import rejects bad length",
+    !badSigSeed.ok && badSigSeed.error.kind === "InvalidInput",
+  );
 }
 
 async function vectorImportChecks(c: Checks): Promise<void> {
@@ -93,7 +134,7 @@ async function vectorImportChecks(c: Checks): Promise<void> {
     toHex(await exportSigningPublicKey(sigPair.value.publicKey)) === owner.sig_pub_hex;
   c.push("keys: signing key pair import from seed", sigRoundtrip);
 
-  const encPair = await importEncryptionKeyPair({
+  const encPair = await importVectorKeyPair({
     publicKey: fromHex(owner.enc_pub_hex),
     privateKey: fromHex(owner.enc_sk_seed_hex),
   });
@@ -110,7 +151,7 @@ async function generationChecks(c: Checks): Promise<void> {
   const encImported = await importEncryptionPublicKey(encPub);
   c.push(
     "keys: encryption key pair generate/export/import",
-    encPub.length === 32 && encImported.ok && enc.privateKey.extractable === false,
+    encPub.length === 1216 && encImported.ok && enc.privateKey.extractable === false,
   );
 
   const sig = await generateSigningKeyPair();
@@ -128,11 +169,11 @@ async function generationChecks(c: Checks): Promise<void> {
 
 async function encExportChecks(c: Checks): Promise<void> {
   const enc = await generateEncryptionKeyPair({ extractable: true });
-  const encSk = await exportEncryptionPrivateKey(enc.privateKey);
+  const encSk = await exportEncryptionPrivateSeed(enc.privateKey);
   const encPub = await exportEncryptionPublicKey(enc.publicKey);
   let encRoundtrip = false;
   if (encSk.ok && encSk.value.length === 32) {
-    const reimported = await importEncryptionKeyPair({
+    const reimported = await importVectorKeyPair({
       publicKey: encPub,
       privateKey: encSk.value,
     });
@@ -189,13 +230,13 @@ async function vectorExportChecks(c: Checks): Promise<void> {
   if (ownerKeys === undefined) {
     c.push("keys: vector user-owner-0001 present for export checks", false);
   } else {
-    const encPair = await importEncryptionKeyPair({
+    const encPair = await importVectorKeyPair({
       publicKey: fromHex(ownerKeys.enc_pub_hex),
       privateKey: fromHex(ownerKeys.enc_sk_seed_hex),
       extractable: true,
     });
     const encExported = encPair.ok
-      ? await exportEncryptionPrivateKey(encPair.value.privateKey)
+      ? await exportEncryptionPrivateSeed(encPair.value.privateKey)
       : null;
     c.push(
       "keys: encryption private key export matches vector",
@@ -222,7 +263,7 @@ async function vectorExportChecks(c: Checks): Promise<void> {
 
 async function lockedExportChecks(c: Checks): Promise<void> {
   const encLocked = await generateEncryptionKeyPair();
-  const encDenied = await exportEncryptionPrivateKey(encLocked.privateKey);
+  const encDenied = await exportEncryptionPrivateSeed(encLocked.privateKey);
   c.push(
     "keys: non-extractable encryption private key export fails",
     !encDenied.ok && encDenied.error.kind === "KeyExportFailed",
@@ -238,7 +279,7 @@ async function lockedExportChecks(c: Checks): Promise<void> {
 export async function keysChecks(): Promise<CheckResult[]> {
   const c = new Checks();
   await fingerprintChecks(c);
-  await deriveChecks(c);
+  await seedImportChecks(c);
   await vectorImportChecks(c);
   await generationChecks(c);
   await encExportChecks(c);

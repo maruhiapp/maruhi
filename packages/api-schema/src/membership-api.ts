@@ -51,14 +51,14 @@ export const ChainHeadSchema = Schema.Struct({
 });
 
 export const HeadAttestationSubmissionSchema = Schema.Struct({
-  suite: Schema.Literal("maruhi/v1"),
+  suite: Schema.Literal("maruhi/v2"),
   chainHeadHashHex: Sha256Hex,
   chainHeadSeq: PositiveInt,
   signatureHex: HeadAttestationSignatureHex,
 });
 
 export const DistributedHeadAttestationSchema = Schema.Struct({
-  suite: Schema.Literal("maruhi/v1"),
+  suite: Schema.Literal("maruhi/v2"),
   attesterUserId: UserIdSchema,
   attesterKeyFingerprintHex: KeyFingerprintHex,
   chainHeadHashHex: Sha256Hex,

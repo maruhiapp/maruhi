@@ -1,5 +1,6 @@
 import type { Key, KeyPair } from "hpke";
 
+import { concatBytes } from "./bytes.ts";
 import type { CryptoError, CryptoResult } from "./errors.ts";
 import { sha256 } from "./hash.ts";
 import { hpkeSuite } from "./hpke.ts";
@@ -10,10 +11,70 @@ export type EncryptionKeyPair = KeyPair;
 
 export type SigningKeyPair = CryptoKeyPair;
 
-const X25519_KEY_BYTES = 32;
+export const ENC_PUBLIC_KEY_BYTES = 1216;
+export const HPKE_ENC_BYTES = 1120;
+const ENC_SEED_BYTES = 32;
+const ENC_PUBLIC_KEY_DIGEST_BYTES = 32;
 const ED25519_KEY_BYTES = 32;
 const DEK_BYTES = 32;
 const FINGERPRINT_BYTES = 16;
+const XWING_EXPANDED_BYTES = 96;
+const MLKEM_SEED_BYTES = 64;
+const X25519_PKCS8_PREFIX = Uint8Array.of(
+  0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x6e, 0x04, 0x22, 0x04, 0x20,
+);
+const ED25519_PKCS8_PREFIX = Uint8Array.of(
+  0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20,
+);
+
+type GetPublicKey = (key: CryptoKey, usages: readonly string[]) => Promise<CryptoKey>;
+
+function getPublicKeyOf(key: CryptoKey, usages: readonly string[]): Promise<CryptoKey> {
+  const getPublicKey = (crypto.subtle as unknown as { readonly getPublicKey?: GetPublicKey })
+    .getPublicKey;
+  if (getPublicKey === undefined) {
+    return Promise.reject(new Error("SubtleCrypto.getPublicKey is unavailable"));
+  }
+  return getPublicKey.call(crypto.subtle, key, usages);
+}
+
+async function composedXWingPublicKey(seed: Uint8Array): Promise<Uint8Array> {
+  const bits = XWING_EXPANDED_BYTES * 8;
+  const expanded = new Uint8Array(
+    await crypto.subtle.digest(
+      { name: "cSHAKE256", length: bits, outputLength: bits } as AlgorithmIdentifier,
+      seed as BufferSource,
+    ),
+  );
+  const mlkemPrivate = await crypto.subtle.importKey(
+    "raw-seed" as "raw",
+    expanded.slice(0, MLKEM_SEED_BYTES) as BufferSource,
+    { name: "ML-KEM-768" },
+    false,
+    ["decapsulateBits" as KeyUsage],
+  );
+  const mlkemPublic = await getPublicKeyOf(mlkemPrivate, ["encapsulateBits"]);
+  const x25519Private = await crypto.subtle.importKey(
+    "pkcs8",
+    concatBytes(X25519_PKCS8_PREFIX, expanded.slice(MLKEM_SEED_BYTES)) as BufferSource,
+    "X25519",
+    false,
+    ["deriveBits"],
+  );
+  const x25519Public = await getPublicKeyOf(x25519Private, []);
+  return concatBytes(
+    new Uint8Array(await crypto.subtle.exportKey("raw-public" as "raw", mlkemPublic)),
+    new Uint8Array(await crypto.subtle.exportKey("raw", x25519Public)),
+  );
+}
+
+async function encryptionPublicKeyOf(privateKey: Key, seed: Uint8Array): Promise<Key> {
+  const suite = hpkeSuite();
+  if (typeof CryptoKey !== "undefined" && privateKey instanceof CryptoKey) {
+    return getPublicKeyOf(privateKey, ["encapsulateBits"]);
+  }
+  return suite.DeserializePublicKey(await composedXWingPublicKey(seed));
+}
 
 function invalidInput(field: string): { readonly ok: false; readonly error: CryptoError } {
   return { ok: false, error: { kind: "InvalidInput", field } };
@@ -25,16 +86,20 @@ export async function generateEncryptionKeyPair(options?: {
   return hpkeSuite().GenerateKeyPair(options?.extractable ?? false);
 }
 
-export async function deriveEncryptionKeyPair(input: {
-  readonly ikm: Uint8Array;
+export async function importEncryptionPrivateSeed(input: {
+  readonly seed: Uint8Array;
   readonly extractable?: boolean;
 }): Promise<CryptoResult<EncryptionKeyPair>> {
-  if (input.ikm.length !== X25519_KEY_BYTES) {
-    return invalidInput("encryption key ikm length");
+  if (input.seed.length !== ENC_SEED_BYTES) {
+    return invalidInput("encryption private seed length");
   }
   try {
-    const pair = await hpkeSuite().DeriveKeyPair(input.ikm, input.extractable ?? false);
-    return { ok: true, value: pair };
+    const privateKey = await hpkeSuite().DeserializePrivateKey(
+      input.seed,
+      input.extractable ?? false,
+    );
+    const publicKey = await encryptionPublicKeyOf(privateKey, input.seed);
+    return { ok: true, value: { privateKey, publicKey } };
   } catch {
     return { ok: false, error: { kind: "KeyImportFailed", key: "encryption-private" } };
   }
@@ -57,7 +122,7 @@ export async function exportEncryptionPublicKey(key: EncryptionKey): Promise<Uin
 export async function importEncryptionPublicKey(
   publicKey: Uint8Array,
 ): Promise<CryptoResult<EncryptionKey>> {
-  if (publicKey.length !== X25519_KEY_BYTES) {
+  if (publicKey.length !== ENC_PUBLIC_KEY_BYTES) {
     return invalidInput("encryption public key length");
   }
   try {
@@ -67,36 +132,12 @@ export async function importEncryptionPublicKey(
   }
 }
 
-export async function importEncryptionKeyPair(input: {
-  readonly publicKey: Uint8Array;
-  readonly privateKey: Uint8Array;
-  readonly extractable?: boolean;
-}): Promise<CryptoResult<EncryptionKeyPair>> {
-  if (input.publicKey.length !== X25519_KEY_BYTES) {
-    return invalidInput("encryption public key length");
-  }
-  if (input.privateKey.length !== X25519_KEY_BYTES) {
-    return invalidInput("encryption private key length");
-  }
-  try {
-    const suite = hpkeSuite();
-    const privateKey = await suite.DeserializePrivateKey(
-      input.privateKey,
-      input.extractable ?? false,
-    );
-    const publicKey = await suite.DeserializePublicKey(input.publicKey);
-    return { ok: true, value: { publicKey, privateKey } };
-  } catch {
-    return { ok: false, error: { kind: "KeyImportFailed", key: "encryption-private" } };
-  }
-}
-
-export async function exportEncryptionPrivateKey(
+export async function exportEncryptionPrivateSeed(
   key: EncryptionKey,
 ): Promise<CryptoResult<Uint8Array>> {
   try {
     const raw = await hpkeSuite().SerializePrivateKey(key);
-    if (raw.length !== X25519_KEY_BYTES) {
+    if (raw.length !== ENC_SEED_BYTES) {
       return { ok: false, error: { kind: "KeyExportFailed", key: "encryption-private" } };
     }
     return { ok: true, value: raw };
@@ -159,6 +200,33 @@ export async function exportSigningPrivateSeed(key: CryptoKey): Promise<CryptoRe
   }
 }
 
+export async function importSigningPrivateSeed(input: {
+  readonly seed: Uint8Array;
+  readonly extractable?: boolean;
+}): Promise<CryptoResult<SigningKeyPair>> {
+  if (input.seed.length !== ED25519_KEY_BYTES) {
+    return invalidInput("signing private seed length");
+  }
+  let publicKey: Uint8Array;
+  try {
+    const probe = await crypto.subtle.importKey(
+      "pkcs8",
+      concatBytes(ED25519_PKCS8_PREFIX, input.seed) as BufferSource,
+      "Ed25519",
+      false,
+      ["sign"],
+    );
+    publicKey = await exportSigningPublicKey(await getPublicKeyOf(probe, ["verify"]));
+  } catch {
+    return { ok: false, error: { kind: "KeyImportFailed", key: "signing-private" } };
+  }
+  return importSigningKeyPair({
+    publicKey,
+    privateSeed: input.seed,
+    ...(input.extractable === undefined ? {} : { extractable: input.extractable }),
+  });
+}
+
 export async function importSigningKeyPair(input: {
   readonly publicKey: Uint8Array;
   readonly privateSeed: Uint8Array;
@@ -194,27 +262,44 @@ export async function importSigningKeyPair(input: {
   }
 }
 
-export async function computeUserKeyFingerprint(
+export async function computeEncPublicKeyDigest(
   encPublicKey: Uint8Array,
+): Promise<CryptoResult<Uint8Array>> {
+  if (encPublicKey.length !== ENC_PUBLIC_KEY_BYTES) {
+    return invalidInput("encryption public key length");
+  }
+  return { ok: true, value: await sha256(encPublicKey) };
+}
+
+export async function computeUserKeyFingerprintFromEncDigest(
+  encPublicKeyDigest: Uint8Array,
   sigPublicKey: Uint8Array,
 ): Promise<CryptoResult<Uint8Array>> {
-  if (encPublicKey.length !== X25519_KEY_BYTES) {
-    return invalidInput("encryption public key length");
+  if (encPublicKeyDigest.length !== ENC_PUBLIC_KEY_DIGEST_BYTES) {
+    return invalidInput("encryption public key digest length");
   }
   if (sigPublicKey.length !== ED25519_KEY_BYTES) {
     return invalidInput("signing public key length");
   }
-  const concatenated = new Uint8Array(encPublicKey.length + sigPublicKey.length);
-  concatenated.set(encPublicKey, 0);
-  concatenated.set(sigPublicKey, encPublicKey.length);
-  const digest = await sha256(concatenated);
+  const digest = await sha256(concatBytes(encPublicKeyDigest, sigPublicKey));
   return { ok: true, value: digest.slice(0, FINGERPRINT_BYTES) };
+}
+
+export async function computeUserKeyFingerprint(
+  encPublicKey: Uint8Array,
+  sigPublicKey: Uint8Array,
+): Promise<CryptoResult<Uint8Array>> {
+  const encDigest = await computeEncPublicKeyDigest(encPublicKey);
+  if (!encDigest.ok) {
+    return encDigest;
+  }
+  return computeUserKeyFingerprintFromEncDigest(encDigest.value, sigPublicKey);
 }
 
 export async function computeServerKeyFingerprint(
   serverEncPublicKey: Uint8Array,
 ): Promise<CryptoResult<Uint8Array>> {
-  if (serverEncPublicKey.length !== X25519_KEY_BYTES) {
+  if (serverEncPublicKey.length !== ENC_PUBLIC_KEY_BYTES) {
     return invalidInput("server encryption public key length");
   }
   const digest = await sha256(serverEncPublicKey);

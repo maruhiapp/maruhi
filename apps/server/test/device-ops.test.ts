@@ -248,7 +248,7 @@ async function attest(userId: string): Promise<Response> {
   }
   const signed = await signHeadAttestation({
     context: {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       projectId: testProjectId(projectId),
       attesterUserId: testUserId(userId),
       chainHeadHashHex: fixture.head.hashHex,
@@ -263,7 +263,7 @@ async function attest(userId: string): Promise<Response> {
     method: "PUT",
     headers: { ...JSON_HEADERS, ...bearer(token(userId)) },
     body: JSON.stringify({
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       chainHeadHashHex: fixture.head.hashHex,
       chainHeadSeq: fixture.head.seq,
       signatureHex: signed.value,

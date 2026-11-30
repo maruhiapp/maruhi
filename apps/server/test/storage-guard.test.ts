@@ -185,14 +185,14 @@ const STORAGE_REJECTION: DataRejection = {
 };
 
 const dummyValueInput = (version: number) =>
-  toValueInput({ ...unsignedPayload(aadFor(1, version)), suite: "maruhi/v1" });
+  toValueInput({ ...unsignedPayload(aadFor(1, version)), suite: "maruhi/v2" });
 const dummyVariableStatement = (variableId: string, name: string) =>
-  toMetaStatementInput({ ...unsignedVariableStatement(variableId, name), suite: "maruhi/v1" });
+  toMetaStatementInput({ ...unsignedVariableStatement(variableId, name), suite: "maruhi/v2" });
 const dummyManifest = () =>
   toManifestInput({ ...unsignedManifest(), environmentId: testEnvironmentId(ENV) });
 const dummyEnvStatement = (name: string, status: "active" = "active") =>
   toMetaStatementInput({
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     name,
     status,
     metaVersion: 2,
@@ -202,7 +202,7 @@ const dummyEnvStatement = (name: string, status: "active" = "active") =>
     signatureHex: "00".repeat(64),
   });
 const dummyWrap = {
-  suite: "maruhi/v1" as const,
+  suite: "maruhi/v2" as const,
   epoch: 1,
   recipientClass: "member" as const,
   recipientUserId: STRANGER,
@@ -692,7 +692,7 @@ describe("acceptance-path wiring â€” a DO at or above the rejection threshold (Â
             putHeadAttestationProgram(
               OWNER,
               {
-                suite: "maruhi/v1",
+                suite: "maruhi/v2",
                 chainHeadHashHex: fixture.head.hashHex,
                 chainHeadSeq: fixture.head.seq,
                 signatureHex: "00".repeat(64),

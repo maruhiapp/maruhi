@@ -6,7 +6,6 @@ import {
   type EncryptionKeyPair,
   generateDek,
   generateEncryptionKeyPair,
-  importEncryptionKeyPair,
   type LeaseClaims,
   type LeaseWrapContext,
   unwrapLeaseDek,
@@ -15,7 +14,7 @@ import {
 import dekWrapVectors from "../../test-vectors/dek-wrap.json" with { type: "json" };
 import leaseWrapVectors from "../../test-vectors/lease-wrap.json" with { type: "json" };
 import { testEnvironmentId, testProjectId, testUserId } from "../support/fixture.ts";
-import { type CheckResult, Checks, fromHex, toHex } from "./support.ts";
+import { type CheckResult, Checks, fromHex, importVectorKeyPair, toHex } from "./support.ts";
 
 function vectorNamed(name: string) {
   const vector = leaseWrapVectors.vectors.find((v) => v.name === name);
@@ -52,7 +51,7 @@ function contextOf(vector: {
 const baseContext = (): LeaseWrapContext => contextOf(base);
 
 async function workloadKeyPair() {
-  return importEncryptionKeyPair({
+  return importVectorKeyPair({
     publicKey: fromHex(leaseWrapVectors.workload_keypair.pkWm_hex),
     privateKey: fromHex(leaseWrapVectors.workload_keypair.skWm_hex),
   });

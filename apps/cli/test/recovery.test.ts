@@ -165,7 +165,7 @@ async function unwrapWithDisplayedCode(
 
 describe("the reserve-key mark (CRYPTO_SPEC §8 — DK K16)", () => {
   const base = {
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     encPubHex: "aa".repeat(32),
     encSkHex: "bb".repeat(32),
     sigPubHex: "cc".repeat(32),
@@ -220,10 +220,10 @@ describe("maruhi key generate recovery issuance", () => {
     );
 
     const body = put as PutBody | null;
-    expect(body?.suite).toBe("maruhi/v1");
+    expect(body?.suite).toBe("maruhi/v2");
     expect(body?.nonceHex).toMatch(/^[0-9a-f]{24}$/);
     const reserve = await unwrapWithDisplayedCode(env, body, "user-0001");
-    expect(reserve.suite).toBe("maruhi/v1");
+    expect(reserve.suite).toBe("maruhi/v2");
     expect(reserve.encPubHex).toMatch(/^[0-9a-f]{64}$/);
     expect(reserve.kind).toBe("reserve");
     const device = storedDeviceRecord(env, maruhi.origin, "user-0001");
@@ -621,7 +621,7 @@ describe("maruhi key recover (restore)", () => {
   it("does not dead-end an unknown-suite blob; guides toward updating and re-registering", async () => {
     const user = await generateIdentity("user-0001");
     const secret = crypto.getRandomValues(new Uint8Array(32));
-    const future = { ...storedMasterRecord(user), suite: "maruhi/v2" };
+    const future = { ...storedMasterRecord(user), suite: "maruhi/v3" };
     const wrapped = await wrapMasterSecret({
       recoverySecret: secret,
       userId: user.userId,
@@ -632,7 +632,7 @@ describe("maruhi key recover (restore)", () => {
       onEndpoint("auth.recoveryGet", () => ({
         status: 200,
         json: {
-          suite: "maruhi/v1",
+          suite: "maruhi/v2",
           nonceHex: Buffer.from(wrapped.value.nonce).toString("hex"),
           ciphertextHex: Buffer.from(wrapped.value.ciphertext).toString("hex"),
           updatedAtMs: 1754006400000,
@@ -643,7 +643,7 @@ describe("maruhi key recover (restore)", () => {
     env.setPromptResponses([Redacted.value(formatRecoveryCode(Redacted.make(secret)))]);
     expect(await runCli(["key", "recover"], env.layer)).toBe(1);
     const errors = env.errors.join("\n");
-    expect(errors).toContain("maruhi/v2");
+    expect(errors).toContain("maruhi/v3");
     expect(errors).toContain("update maruhi to the latest");
     expect(errors).toContain("`maruhi key recovery --replace`");
     expect(errors).not.toContain("This code cannot restore");
@@ -655,7 +655,7 @@ describe("maruhi key recover (restore)", () => {
     const cases = [
       {
         blob: JSON.stringify({
-          suite: "maruhi/v1",
+          suite: "maruhi/v2",
           encPubHex: "",
           encSkHex: "",
           sigPubHex: "",
@@ -665,13 +665,13 @@ describe("maruhi key recover (restore)", () => {
         notExpected: "update maruhi to the latest",
       },
       {
-        blob: JSON.stringify({ suite: "maruhi/v2", keys: { enc: "aa" } }),
+        blob: JSON.stringify({ suite: "maruhi/v3", keys: { enc: "aa" } }),
         expected: "update maruhi to the latest",
         notExpected: "This code cannot restore",
       },
       {
         blob: JSON.stringify({
-          suite: "maruhi/v1",
+          suite: "maruhi/v2",
           encPubHex: "aa".repeat(32),
           encSkHex: "not-hex+/=",
           sigPubHex: "bb".repeat(32),
@@ -694,7 +694,7 @@ describe("maruhi key recover (restore)", () => {
         onEndpoint("auth.recoveryGet", () => ({
           status: 200,
           json: {
-            suite: "maruhi/v1",
+            suite: "maruhi/v2",
             nonceHex: Buffer.from(wrapped.value.nonce).toString("hex"),
             ciphertextHex: Buffer.from(wrapped.value.ciphertext).toString("hex"),
             updatedAtMs: 1754006400000,
@@ -746,7 +746,7 @@ describe("maruhi key recover (restore)", () => {
       onEndpoint("auth.recoveryGet", () => ({
         status: 200,
         json: {
-          suite: "maruhi/v1",
+          suite: "maruhi/v2",
           nonceHex: Buffer.from(wrapped.value.nonce).toString("hex"),
           ciphertextHex: Buffer.from(tampered).toString("hex"),
           updatedAtMs: 1754006400000,

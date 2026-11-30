@@ -1,4 +1,4 @@
-import { encodeHex } from "./bytes.ts";
+import { decodeHex, encodeHex } from "./bytes.ts";
 import type { UserId } from "./chain-types.ts";
 import type { WrappedDek } from "./dek-wrap.ts";
 import { encodeLengthPrefixed } from "./encoding.ts";
@@ -18,9 +18,10 @@ const HANDOFF_ID_DOMAIN = `${SUITE_ID}/handoff-id`;
 const KEK_BYTES = 32;
 const PRF_OUTPUT_BYTES = 32;
 const NONCE_BYTES = 12;
-const X25519_PUBLIC_KEY_BYTES = 32;
+const EPHEMERAL_PUBLIC_KEY_BYTES = 1216;
+const HANDOFF_REQUEST_DIGEST_BYTES = 32;
 const HANDOFF_CODE_CHECKSUM_BYTES = 4;
-const HANDOFF_CODE_PAYLOAD_BYTES = X25519_PUBLIC_KEY_BYTES + HANDOFF_CODE_CHECKSUM_BYTES;
+const HANDOFF_CODE_PAYLOAD_BYTES = HANDOFF_REQUEST_DIGEST_BYTES + HANDOFF_CODE_CHECKSUM_BYTES;
 const HANDOFF_CODE_SYMBOLS = Math.ceil((HANDOFF_CODE_PAYLOAD_BYTES * 8) / 5);
 const HANDOFF_CODE_GROUP = 4;
 const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -398,7 +399,7 @@ export async function openHandoffValue(input: {
 export async function computeHandoffRequestId(
   ephemeralPublicKey: Uint8Array,
 ): Promise<CryptoResult<string>> {
-  if (ephemeralPublicKey.length !== X25519_PUBLIC_KEY_BYTES) {
+  if (ephemeralPublicKey.length !== EPHEMERAL_PUBLIC_KEY_BYTES) {
     return invalidInput("ephemeral public key length");
   }
   const preimage = encodeLengthPrefixed([HANDOFF_ID_DOMAIN, encodeHex(ephemeralPublicKey)]);
@@ -424,17 +425,34 @@ function base32Encode(bytes: Uint8Array): string {
   return out;
 }
 
-export async function encodeHandoffCode(
-  ephemeralPublicKey: Uint8Array,
-): Promise<CryptoResult<string>> {
-  if (ephemeralPublicKey.length !== X25519_PUBLIC_KEY_BYTES) {
-    return invalidInput("ephemeral public key length");
+export async function verifyHandoffEphemeralKey(input: {
+  readonly requestIdHex: string;
+  readonly ephemeralPublicKey: Uint8Array;
+}): Promise<CryptoResult<void>> {
+  const recomputed = await computeHandoffRequestId(input.ephemeralPublicKey);
+  if (!recomputed.ok) {
+    return recomputed;
+  }
+  if (recomputed.value !== input.requestIdHex) {
+    return invalidInput("handoff ephemeral public key (does not hash to the code's request id)");
+  }
+  return { ok: true, value: undefined };
+}
+
+export async function encodeHandoffCode(requestIdHex: string): Promise<CryptoResult<string>> {
+  const digest = decodeHex(requestIdHex);
+  if (
+    digest === null ||
+    digest.length !== HANDOFF_REQUEST_DIGEST_BYTES ||
+    encodeHex(digest) !== requestIdHex
+  ) {
+    return invalidInput("handoff request id");
   }
   const payload = new Uint8Array(HANDOFF_CODE_PAYLOAD_BYTES);
-  payload.set(ephemeralPublicKey, 0);
+  payload.set(digest, 0);
   payload.set(
-    (await sha256(ephemeralPublicKey)).slice(0, HANDOFF_CODE_CHECKSUM_BYTES),
-    X25519_PUBLIC_KEY_BYTES,
+    (await sha256(digest)).slice(0, HANDOFF_CODE_CHECKSUM_BYTES),
+    HANDOFF_REQUEST_DIGEST_BYTES,
   );
   const symbols = base32Encode(payload);
   const groups: string[] = [];
@@ -444,7 +462,7 @@ export async function encodeHandoffCode(
   return { ok: true, value: groups.join("-") };
 }
 
-export async function decodeHandoffCode(text: string): Promise<CryptoResult<Uint8Array>> {
+export async function decodeHandoffCode(text: string): Promise<CryptoResult<string>> {
   const symbols = text.replace(/[\s-]/g, "").toUpperCase();
   if (symbols.length !== HANDOFF_CODE_SYMBOLS) {
     return invalidInput("handoff code");
@@ -470,9 +488,9 @@ export async function decodeHandoffCode(text: string): Promise<CryptoResult<Uint
   if (acc !== 0 || offset !== HANDOFF_CODE_PAYLOAD_BYTES) {
     return invalidInput("handoff code");
   }
-  const publicKey = payload.slice(0, X25519_PUBLIC_KEY_BYTES);
-  const expected = (await sha256(publicKey)).slice(0, HANDOFF_CODE_CHECKSUM_BYTES);
-  const actual = payload.slice(X25519_PUBLIC_KEY_BYTES);
+  const digest = payload.slice(0, HANDOFF_REQUEST_DIGEST_BYTES);
+  const expected = (await sha256(digest)).slice(0, HANDOFF_CODE_CHECKSUM_BYTES);
+  const actual = payload.slice(HANDOFF_REQUEST_DIGEST_BYTES);
   let diff = 0;
   for (let i = 0; i < HANDOFF_CODE_CHECKSUM_BYTES; i++) {
     diff |= (expected[i] ?? 0) ^ (actual[i] ?? 0);
@@ -480,5 +498,5 @@ export async function decodeHandoffCode(text: string): Promise<CryptoResult<Uint
   if (diff !== 0) {
     return invalidInput("handoff code");
   }
-  return { ok: true, value: publicKey };
+  return { ok: true, value: encodeHex(digest) };
 }

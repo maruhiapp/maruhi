@@ -252,7 +252,7 @@ export const sealPasskeyOp = Effect.fn("passkey.sealPasskeyOp")(function* (input
       payload: {
         wrapId,
         wrap: {
-          suite: "maruhi/v1",
+          suite: "maruhi/v2",
           nonceHex: encodeHex(wrapped.nonce),
           ciphertextHex: encodeHex(wrapped.ciphertext),
         },

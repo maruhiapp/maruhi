@@ -145,7 +145,7 @@ describe("acceptance verification of meta statements (the §12-5 meta rules = CR
     const created = varStatements.get(VAR);
     if (created === undefined) throw new Error("missing recorded statement");
     const stale = await signMetaStatement(identityOf(MEMBER), projectId, {
-      suite: "maruhi/v1" as const,
+      suite: "maruhi/v2" as const,
       environmentId: ENV,
       variableId: VAR,
       name: "DB_URL",
@@ -264,7 +264,7 @@ describe("acceptance verification of meta statements (the §12-5 meta rules = CR
     const prevHash = await metaSignedBytesHashOf(projectId, created.statement, MEMBER);
 
     const beforeMembership = await signMetaStatement(identityOf(MEMBER), projectId, {
-      suite: "maruhi/v1" as const,
+      suite: "maruhi/v2" as const,
       environmentId: ENV,
       variableId: VAR,
       name: "DB_URL",
@@ -286,7 +286,7 @@ describe("acceptance verification of meta statements (the §12-5 meta rules = CR
     );
 
     const unknownHead = await signMetaStatement(identityOf(MEMBER), projectId, {
-      suite: "maruhi/v1" as const,
+      suite: "maruhi/v2" as const,
       environmentId: ENV,
       variableId: VAR,
       name: "DB_URL",
@@ -306,7 +306,7 @@ describe("acceptance verification of meta statements (the §12-5 meta rules = CR
     expect(((await mismatch.json()) as { reason: string }).reason).toBe("chain-head-unknown");
 
     const wrongPrev = await signMetaStatement(identityOf(MEMBER), projectId, {
-      suite: "maruhi/v1" as const,
+      suite: "maruhi/v2" as const,
       environmentId: ENV,
       variableId: VAR,
       name: "DB_URL",
@@ -341,7 +341,7 @@ describe("acceptance verification of meta statements (the §12-5 meta rules = CR
       variables: {
         variableId: string;
         statement: {
-          suite: "maruhi/v1";
+          suite: "maruhi/v2";
           name: string;
           status: "active" | "deleted";
           metaVersion: number;
@@ -475,7 +475,7 @@ describe("acceptance verification of meta statements (the §12-5 meta rules = CR
       token(MEMBER),
       {
         statement: await signMetaStatement(identityOf(MEMBER), projectId, {
-          suite: "maruhi/v1" as const,
+          suite: "maruhi/v2" as const,
           environmentId: ENV,
           variableId: VAR,
           name: "DB_URL",
@@ -527,7 +527,7 @@ describe("acceptance verification of meta statements (the §12-5 meta rules = CR
       throw new Error("seeded meta statement row missing");
     }
     const deleteStatement = await signMetaStatement(identityOf(MEMBER), projectId, {
-      suite: "maruhi/v1" as const,
+      suite: "maruhi/v2" as const,
       environmentId: ENV,
       variableId: VAR,
       name: "DATABASE_URL",

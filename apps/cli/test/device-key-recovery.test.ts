@@ -75,7 +75,7 @@ async function reserveRotateFixture(options: {
       onEndpoint("auth.recoveryGet", () => ({
         status: 200,
         json: {
-          suite: "maruhi/v1",
+          suite: "maruhi/v2",
           nonceHex: encodeHex(wrapped.value.nonce),
           ciphertextHex: encodeHex(wrapped.value.ciphertext),
           updatedAtMs: 1754006400000,

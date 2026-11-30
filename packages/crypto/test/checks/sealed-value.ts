@@ -3,7 +3,6 @@ import {
   encodeLengthPrefixed,
   type EncryptionKeyPair,
   generateEncryptionKeyPair,
-  importEncryptionKeyPair,
   isProposalId,
   MAX_SEALED_VALUE_BYTES,
   openProposedValue,
@@ -18,7 +17,7 @@ import {
   testUserId,
   testVariableId,
 } from "../support/fixture.ts";
-import { type CheckResult, Checks, fromHex, toHex } from "./support.ts";
+import { type CheckResult, Checks, fromHex, importVectorKeyPair, toHex } from "./support.ts";
 
 function vectorNamed(name: string) {
   const vector = sealedValueVectors.vectors.find((v) => v.name === name);
@@ -45,7 +44,7 @@ function contextOf(vector: typeof base): SealedValueContext {
 const baseContext = (): SealedValueContext => contextOf(base);
 
 async function recipientKeyPair() {
-  return importEncryptionKeyPair({
+  return importVectorKeyPair({
     publicKey: fromHex(dekWrapVectors.recipient_keypair.pkRm_hex),
     privateKey: fromHex(dekWrapVectors.recipient_keypair.skRm_hex),
   });
@@ -152,7 +151,7 @@ async function negativeChecks(c: Checks, pair: EncryptionKeyPair): Promise<void>
     dekDomain?.open_info_hex ===
       toHex(
         encodeLengthPrefixed([
-          "maruhi/v1/dek-wrap",
+          "maruhi/v2/dek-wrap",
           base.project_id,
           base.environment_id,
           base.proposal_id,

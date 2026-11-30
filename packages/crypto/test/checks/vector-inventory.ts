@@ -7,7 +7,9 @@ import dekWrap from "../../test-vectors/dek-wrap.json" with { type: "json" };
 import encoding from "../../test-vectors/encoding.json" with { type: "json" };
 import envManifest from "../../test-vectors/env-manifest.json" with { type: "json" };
 import headAttestation from "../../test-vectors/head-attestation.json" with { type: "json" };
+import hpkePqVectors from "../../test-vectors/hpke/hpke-pq-draft05-base-mlkem768x25519-hkdfsha256-chacha20poly1305.json" with { type: "json" };
 import rfc9180Vectors from "../../test-vectors/hpke/rfc9180-base-x25519-hkdfsha256-aes256gcm.json" with { type: "json" };
+import xwingVectors from "../../test-vectors/hpke/xwing-draft-connolly-cfrg-xwing-kem-11.json" with { type: "json" };
 import inviteAccept from "../../test-vectors/invite-accept-signature.json" with { type: "json" };
 import inviteLink from "../../test-vectors/invite-link.json" with { type: "json" };
 import leaseWrap from "../../test-vectors/lease-wrap.json" with { type: "json" };
@@ -723,6 +725,7 @@ const NAMED_COLLECTIONS: readonly NamedCollection[] = [
       "handoff-code-checksum-mismatch",
       "handoff-code-bad-padding",
       "handoff-code-wrong-length",
+      "handoff-swapped-ephemeral-pub",
       "handoff-request-id-other-key",
     ],
   },
@@ -914,6 +917,8 @@ const COUNTED_COLLECTIONS: readonly { label: string; actual: number; expected: n
   },
   { label: "audit-head.chain", actual: auditHeadVectors.chain.length, expected: 4 },
   { label: "hpke.rfc9180 vector groups", actual: rfc9180Vectors.length, expected: 1 },
+  { label: "hpke.hpke-pq vector groups", actual: hpkePqVectors.length, expected: 1 },
+  { label: "hpke.xwing known answers", actual: xwingVectors.length, expected: 3 },
 ];
 
 const KEYED_COLLECTIONS: readonly {
@@ -1079,6 +1084,8 @@ const CHAIN_INDEPENDENT_FILES: readonly { readonly label: string; readonly doc: 
   { label: "dek-wrap", doc: dekWrap },
   { label: "encoding", doc: encoding },
   { label: "hpke/rfc9180", doc: rfc9180Vectors },
+  { label: "hpke/hpke-pq", doc: hpkePqVectors },
+  { label: "hpke/xwing", doc: xwingVectors },
   { label: "invite-accept-signature", doc: inviteAccept },
   { label: "lease-wrap", doc: leaseWrap },
   { label: "master-key-wrap", doc: masterKeyWrap },

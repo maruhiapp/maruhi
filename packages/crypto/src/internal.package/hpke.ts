@@ -4,7 +4,7 @@ let cached: HPKE.CipherSuite | undefined;
 
 export function hpkeSuite(): HPKE.CipherSuite {
   cached ??= new HPKE.CipherSuite(
-    HPKE.KEM_DHKEM_X25519_HKDF_SHA256,
+    HPKE.KEM_MLKEM768_X25519,
     HPKE.KDF_HKDF_SHA256,
     HPKE.AEAD_AES_256_GCM,
   );

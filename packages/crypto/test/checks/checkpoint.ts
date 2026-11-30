@@ -30,7 +30,7 @@ function typedDigestEntries(
 async function valuesDigestVectorChecks(c: Checks): Promise<void> {
   for (const digestCase of vectorValuesDigests) {
     const computed = await computeEnvValuesDigest(
-      "maruhi/v1",
+      "maruhi/v2",
       typedDigestEntries(digestCase.entries),
     );
     c.push(
@@ -39,7 +39,7 @@ async function valuesDigestVectorChecks(c: Checks): Promise<void> {
       computed.ok ? undefined : JSON.stringify(computed.error),
     );
     const reversed = await computeEnvValuesDigest(
-      "maruhi/v1",
+      "maruhi/v2",
       typedDigestEntries(digestCase.entries.toReversed()),
     );
     c.push(
@@ -50,7 +50,7 @@ async function valuesDigestVectorChecks(c: Checks): Promise<void> {
   const single = vectorValuesDigests.find((digestCase) => digestCase.name === "single-entry");
   if (single !== undefined && single.entries.length === 1) {
     const duplicated = await computeEnvValuesDigest(
-      "maruhi/v1",
+      "maruhi/v2",
       typedDigestEntries([...single.entries, ...single.entries]),
     );
     c.push(
@@ -80,7 +80,7 @@ async function valuesDigestInvalidInputChecks(c: Checks): Promise<void> {
     { name: "empty variable id", entry: { ...validEntry, variableId: testVariableId("") } },
   ];
   for (const bad of badEntries) {
-    const result = await computeEnvValuesDigest("maruhi/v1", [bad.entry]);
+    const result = await computeEnvValuesDigest("maruhi/v2", [bad.entry]);
     c.push(
       `checkpoint values-digest invalid input: ${bad.name}`,
       !result.ok && result.error.kind === "InvalidInput",
@@ -165,7 +165,7 @@ async function equivocationChecks(c: Checks): Promise<void> {
     return;
   }
   const forged = await signAs("user-admin-0003", {
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     seq: 15,
     prevHashHex: await computeChainEntryHash(head14),
     actor: { userId: testUserId("user-admin-0003"), keyFingerprintHex: admin.key_fingerprint_hex },
