@@ -56,7 +56,7 @@ const resealInput = (wraps: readonly StoredServerWrap[]) => ({
 });
 
 describe("makeServerKey's derivation cache", () => {
-  it("derives once however many info / reseal calls race", async () => {
+  it("loads once however many info / reseal calls race", async () => {
     const key = makeServerKey(SEED, SELF_TEST_PASSES);
     const importSpy = vi.spyOn(crypto.subtle, "importKey");
     const [a, b, resealed, d] = await Effect.runPromise(
@@ -272,13 +272,13 @@ describe("reseal's DEK hygiene", () => {
 describe("makeServerKeyFromEnv (the DO's env-facing construction)", () => {
   const RAW_SEED_HEX = "b0".repeat(32);
 
-  it("derives the same keypair from the string shape as makeServerKey does", async () => {
+  it("loads the same keypair from the string shape as makeServerKey does", async () => {
     const fromEnv = await Effect.runPromise(makeServerKeyFromEnv(RAW_SEED_HEX));
     const direct = await Effect.runPromise(makeServerKey(SEED).info);
     expect(await Effect.runPromise(fromEnv.info)).toEqual(direct);
   });
 
-  it("derives the same keypair from a Secrets Store binding", async () => {
+  it("loads the same keypair from a Secrets Store binding", async () => {
     const store: SecretsStoreSecret = { get: () => Promise.resolve(RAW_SEED_HEX) };
     const fromStore = await Effect.runPromise(makeServerKeyFromEnv(store));
     const direct = await Effect.runPromise(makeServerKey(SEED).info);
