@@ -118,7 +118,7 @@ export function makeServerKeyFromEnv(
 
 export function makeServerKey(
   seedHex: Redacted.Redacted<string> | undefined,
-  knownAnswerHolds: KnownAnswerCheck = xwingKnownAnswerHolds,
+  knownAnswerHolds: KnownAnswerCheck = () => xwingKnownAnswerHolds(),
 ): ServerKeyShape {
   const derived = Effect.runSync(Effect.cached(derive(seedHex, knownAnswerHolds)));
   const shared = Effect.uninterruptible(derived);
