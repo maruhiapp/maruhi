@@ -107,6 +107,17 @@ async function invalidInputChecks(c: Checks): Promise<void> {
       context: { ...contextOf(base), ciphertextHex: base.ciphertext_hex.toUpperCase() },
     },
     { name: "short enc hex", context: { ...contextOf(base), encHex: "ab" } },
+    {
+      name: "full enc key in the digest position",
+      context: { ...contextOf(base), recipientEncPubDigestHex: base.recipient_enc_pub_hex },
+    },
+    {
+      name: "uppercase recipient digest",
+      context: {
+        ...contextOf(base),
+        recipientEncPubDigestHex: base.recipient_enc_pub_digest_hex.toUpperCase(),
+      },
+    },
     { name: "empty suite", context: { ...contextOf(base), suite: "" } },
     { name: "empty signer", context: { ...contextOf(base), signerUserId: testUserId("") } },
   ];
