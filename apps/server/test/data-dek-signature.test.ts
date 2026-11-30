@@ -11,7 +11,6 @@ import {
   signEntryAt,
   signWrap,
   testDekCommitmentHex,
-  testEnvironmentId,
   unwrapAndDecrypt,
   verifyWrapSignature,
   wrapDekTo,
@@ -23,7 +22,6 @@ import {
   ALL_MEMBERS,
   appendOperation,
   createEnvironmentOk,
-  createEnvironmentStatement,
   createEnvironmentWith,
   MEMBER,
   OWNER,
@@ -49,7 +47,7 @@ describe("the registration signature on DEK wraps (§12-6 / CRYPTO_SPEC §5.1)",
   it("rejects wraps signed by someone other than the caller (422 signature-invalid, the registration API path)", async () => {
     const dek = await createEnvironmentOk(fixture, ENV, "App");
     const removed = await requestJson("DELETE", `/environments/${ENV}/deks`, token(OWNER), {
-      wraps: ALL_MEMBERS.map((recipientUserId) => ({
+      wraps: [MEMBER, READER].map((recipientUserId) => ({
         epoch: 1,
         recipientClass: "member" as const,
         recipientUserId,
@@ -66,7 +64,7 @@ describe("the registration signature on DEK wraps (§12-6 / CRYPTO_SPEC §5.1)",
       environmentId: ENV,
       epoch: 1,
       dek,
-      recipientUserIds: ALL_MEMBERS,
+      recipientUserIds: [MEMBER, READER],
       signerUserId: OWNER,
     });
     const response = await requestJson("POST", `/environments/${ENV}/deks`, token(MEMBER), {
@@ -79,7 +77,7 @@ describe("the registration signature on DEK wraps (§12-6 / CRYPTO_SPEC §5.1)",
       "SELECT 1 FROM dek_wraps WHERE environment_id = ? AND epoch = 1",
       ENV,
     );
-    expect(rows.length).toBe(0);
+    expect(rows.length).toBe(1);
     const auditsAfter = await queryProjectDo(
       projectId,
       "SELECT COUNT(*) AS n FROM audit_events WHERE event = 'dek.registered'",
@@ -104,28 +102,19 @@ describe("the registration signature on DEK wraps (§12-6 / CRYPTO_SPEC §5.1)",
   it("rejects wraps without a signature (400 Schema, both paths)", async () => {
     const deks = await wrapsFor(ENV, ALL_MEMBERS);
     const stripped = deks.map(({ signatureHex: _signatureHex, ...rest }) => rest);
-    const { entry } = await signEntryAt({
-      seq: fixture.head.seq + 1,
-      prevHashHex: fixture.head.hashHex,
-      actor: identityOf(OWNER),
-      operation: {
-        op: "create_environment",
-        payload: { environmentId: testEnvironmentId(ENV), dekCommitmentHex: "ab".repeat(32) },
-      },
-    });
-    const created = await requestJson("POST", "/environments", token(OWNER), {
-      parentHeadHashHex: fixture.head.hashHex,
-      entry,
-      statement: await createEnvironmentStatement({
-        authorUserId: OWNER,
-        environmentId: ENV,
-        name: "App",
-        head: fixture.head,
-      }),
-      deks: stripped,
-    });
-    expect(created.status).toBe(400);
     await createEnvironmentOk(fixture, ENV, "App");
+    const opened = await requestJson("POST", `/environments/${ENV}/wrap-uploads`, token(OWNER), {
+      epoch: 2,
+    });
+    expect(opened.status).toBe(200);
+    const { uploadId } = (await opened.json()) as { uploadId: string };
+    const staged = await requestJson(
+      "POST",
+      `/environments/${ENV}/wrap-uploads/${uploadId}/parts`,
+      token(OWNER),
+      { deks: stripped },
+    );
+    expect(staged.status).toBe(400);
     const registered = await requestJson("POST", `/environments/${ENV}/deks`, token(OWNER), {
       deks: stripped,
     });

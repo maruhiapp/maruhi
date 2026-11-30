@@ -110,6 +110,12 @@ import {
   pushVersionProgram,
   renameVariableProgram,
 } from "../programs/programs-variable.ts";
+import type { WrapUploadOpened, WrapUploadStaged } from "../programs/programs-wrap-upload.ts";
+import {
+  commitWrapUploadProgram,
+  openWrapUploadProgram,
+  stageWrapPartProgram,
+} from "../programs/programs-wrap-upload.ts";
 import type { EffectiveRotationFlag } from "../rotation-detect.ts";
 import { makeServerKeyFromEnv, ServerKey } from "../server-key.ts";
 import { ServerLoggerLive } from "../server-logger.ts";
@@ -306,7 +312,7 @@ export class ProjectChainDO extends DurableObject<Env> {
       readonly parentHeadHashHex: string;
       readonly entry: ChainEntry & { readonly op: "create_environment" };
       readonly statement: MetaStatementInput;
-      readonly deks: readonly DekWrapInput[];
+      readonly wrapUploadId: string;
       readonly manifest: EnvManifestInput;
       readonly checkpoint: ChainEntry & { readonly op: "checkpoint" };
     },
@@ -323,7 +329,7 @@ export class ProjectChainDO extends DurableObject<Env> {
     input: {
       readonly parentHeadHashHex: string;
       readonly entry: ChainEntry & { readonly op: "rotate_epoch" };
-      readonly deks: readonly DekWrapInput[];
+      readonly wrapUploadId: string;
       readonly manifest: EnvManifestInput;
       readonly checkpoint: ChainEntry & { readonly op: "checkpoint" };
     },
@@ -492,6 +498,40 @@ export class ProjectChainDO extends DurableObject<Env> {
     return this.#runWrite(
       actor.userId,
       registerDekWrapsProgram(actor, environmentId, wraps, this.#stateCache),
+    );
+  }
+
+  openWrapUpload(
+    actor: DataActor,
+    environmentId: EnvironmentId,
+    epoch: number,
+  ): Promise<DataOutcome<WrapUploadOpened>> {
+    return this.#runWrite(
+      actor.userId,
+      openWrapUploadProgram(actor, environmentId, epoch, this.#stateCache),
+    );
+  }
+
+  stageWrapPart(
+    actor: DataActor,
+    environmentId: EnvironmentId,
+    uploadId: string,
+    wraps: readonly DekWrapInput[],
+  ): Promise<DataOutcome<WrapUploadStaged>> {
+    return this.#runWrite(
+      actor.userId,
+      stageWrapPartProgram(actor, environmentId, uploadId, wraps, this.#stateCache),
+    );
+  }
+
+  commitWrapUpload(
+    actor: DataActor,
+    environmentId: EnvironmentId,
+    uploadId: string,
+  ): Promise<DataOutcome<void>> {
+    return this.#runWrite(
+      actor.userId,
+      commitWrapUploadProgram(actor, environmentId, uploadId, this.#stateCache),
     );
   }
 

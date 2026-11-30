@@ -6,13 +6,14 @@ import { Effect, Redacted } from "effect";
 import type { MaruhiClient } from "../api.ts";
 import { signEntryAtHead } from "../chain-append.ts";
 import { resyncExtended, type VerifiedProject } from "../chain-sync.ts";
-import { buildWrapCompleteSet, requireWritingMember } from "../dek-wrap.ts";
+import { buildMissingWraps, requireWritingMember } from "../dek-wrap.ts";
 import { cliError, type CliError } from "../errors.ts";
 import { type FloorHandle, rejectIntentOnServerRejection } from "../floor-check.ts";
 import type { ManifestFloor } from "../floor.ts";
 import { signNextManifest } from "../manifest.ts";
 import { signCreateStatement } from "../meta-statement.ts";
 import { retryOnConflict } from "../retry.ts";
+import { type StagedWrapSet, stageWrapSet } from "../wrap-upload.ts";
 import { signBoundaryCheckpoint } from "./boundary-checkpoint.ts";
 import {
   classifyCompositeConflict,
@@ -113,27 +114,40 @@ export const envCreateOp = Effect.fn("env-create.envCreateOp")(function* (input:
       dek: Redacted.value(dek),
     }),
   ).pipe(Effect.mapError(() => cliError("Failed to compute the DEK commitment")));
-  const buildWraps = (verified: VerifiedProject) =>
-    buildWrapCompleteSet({
-      verified,
-      environmentId: input.environmentId,
-      epoch: 1,
-      dek,
-      signerUserId: input.signerUserId,
-      signingKeyPair: input.signingKeyPair,
-    });
-  const deks = yield* buildWraps(input.verified);
+  const stageWraps = (
+    verified: VerifiedProject,
+    previous: { readonly wraps: StagedWrapSet; readonly uploadLost: boolean } | null,
+  ) =>
+    stageWrapSet(
+      input.client,
+      { projectId: verified.projectId, environmentId: input.environmentId, epoch: 1 },
+      {
+        verified,
+        previous: previous?.wraps ?? null,
+        uploadLost: previous?.uploadLost ?? false,
+        build: (staged) =>
+          buildMissingWraps({
+            verified,
+            environmentId: input.environmentId,
+            epoch: 1,
+            dek: dek,
+            signerUserId: input.signerUserId,
+            signingKeyPair: input.signingKeyPair,
+            staged,
+          }),
+      },
+    );
+  const wraps = yield* stageWraps(input.verified, null);
 
   const accepted = yield* retryOnConflict(
-    { verified: input.verified, member, deks },
+    { verified: input.verified, member, wraps },
     {
       maxAttempts: MAX_ATTEMPTS,
       attempt: (state) => attemptCreate(input, state, { name, commitmentHex: commitment }),
       classify: classifyCompositeConflict,
-      recover: (state) =>
-        recoverComposite(state, {
+      recover: (state, conflict) =>
+        recoverComposite(state, conflict, {
           resync: input.resync,
-          environmentId: input.environmentId,
           recheck: (resynced) =>
             ensureCreatable(
               resynced,
@@ -141,13 +155,13 @@ export const envCreateOp = Effect.fn("env-create.envCreateOp")(function* (input:
               input.signerUserId,
               input.signingKeyPair,
             ),
-          buildWraps,
+          stageWraps,
         }),
       exhaustedMessage: compositeExhaustedMessage("The environment creation", MAX_ATTEMPTS),
     },
   );
   yield* confirmCreation(input, accepted, commitment);
-  return { currentEpoch: 1, memberCount: accepted.state.deks.length };
+  return { currentEpoch: 1, memberCount: accepted.state.wraps.deks.length };
 });
 
 type EnvironmentsCreateError = Effect.Error<ReturnType<MaruhiClient["environments"]["create"]>>;
@@ -228,7 +242,7 @@ const attemptCreate = Effect.fn("env-create.attemptCreate")(function* (
         parentHeadHashHex: state.verified.state.headHashHex,
         entry,
         statement,
-        deks: state.deks,
+        wrapUploadId: state.wraps.wrapUploadId,
         manifest: {
           ...manifest,
           manifestVersion: 1,

@@ -57,6 +57,8 @@ export const SECURITY_CRITICAL_PAYLOAD_ENDPOINTS: ReadonlyArray<
   ["variables", "rename"],
   ["variables", "remove"],
   ["deks", "register"],
+  ["wrapUploads", "open"],
+  ["wrapUploads", "part"],
   ["auth", "recoveryPut"],
   ["keyWraps", "passkeyRegister"],
   ["keyWraps", "guardianCreate"],

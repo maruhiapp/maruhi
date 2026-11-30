@@ -22,7 +22,7 @@ import {
   allRecipientsAreOwnDevices,
   checkWrapRequestCount,
   dekRegisteredEvent,
-  ensureWrapSetAcceptable,
+  ensureAppendedWrapsAcceptable,
   wrapRefKey,
 } from "../dek-wraps.ts";
 import type { StateCache } from "../do/chain-store.ts";
@@ -48,13 +48,18 @@ export const registerDekWrapsProgram = Effect.fn("programs-dek.registerDekWrapsP
   }
   yield* requireActiveEnvironment(environmentId);
   yield* ensureStorageAdmitsGrowth;
-  const currentEpoch = currentEpochOf(state, environmentId);
-  const signer = yield* ensureWrapSetAcceptable(
-    projectId,
-    environmentId,
-    state,
-    member,
-    currentEpoch,
+  const countRejection = checkWrapRequestCount(wraps.length);
+  if (countRejection !== null) {
+    return yield* rejectData(countRejection);
+  }
+  const signer = yield* ensureAppendedWrapsAcceptable(
+    {
+      projectId,
+      environmentId,
+      state,
+      caller: member,
+      epochs: { min: 1, max: currentEpochOf(state, environmentId) },
+    },
     wraps,
   );
   if (signer === null) {

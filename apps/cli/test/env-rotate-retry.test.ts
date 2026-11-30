@@ -23,6 +23,7 @@ import {
   owner,
   startEnv,
   variableAt,
+  rotateBodyOf,
   type WireRotateBody,
 } from "./support/env-rotate.ts";
 import { type MockHandler, onEndpoint } from "./support/server.ts";
@@ -271,7 +272,7 @@ describe("maruhi env rotate", () => {
     expect(await runCli(["env", "rotate", ENV_ID, "--reason", "busy test"], env.layer)).toBe(1);
     expect(state.rotateBodies).toHaveLength(5);
     expect(env.errors.join("\n")).toContain(
-      "The rotation kept being rejected with retryable conflicts (a chain-head conflict, or audit-head materialization in progress) after 5 attempts. Wait a moment and re-run — server-side progress is preserved",
+      "The rotation kept being rejected with retryable conflicts (a chain-head conflict, audit-head materialization in progress, or a lost DEK-wrap upload) after 5 attempts. Wait a moment and re-run — server-side progress is preserved",
     );
   });
 
@@ -430,7 +431,7 @@ describe("maruhi env rotate", () => {
         },
       })),
       onEndpoint("environments.rotate", { projectId, environmentId: ENV_ID }, (request) => {
-        rotateBodies.push(request.body as WireRotateBody);
+        rotateBodies.push(rotateBodyOf(request.body));
         return {
           status: 409,
           json: {

@@ -88,6 +88,7 @@ export {
   DekWrapNotFoundError,
   DekWrapRejectedError,
   DekWrapRejectReasonSchema,
+  WrapUploadNotFoundError,
 } from "./deks.ts";
 export { ExportChangedError, ExportRateLimitedError } from "./export.ts";
 export {

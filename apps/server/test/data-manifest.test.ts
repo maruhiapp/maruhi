@@ -12,7 +12,6 @@ import {
 } from "@maruhi/test-kit";
 import { describe, expect, it } from "vite-plus/test";
 
-import type { DekWrapInput } from "../src/data.package/index.ts";
 import { toManifestInput, toMetaStatementInput } from "../src/data.package/index.ts";
 import { identityOf, wrapDekForAll } from "./support/data-crypto.ts";
 import {
@@ -32,6 +31,8 @@ import {
   rotateCompositeBody,
   rotateEnvironmentComposite,
   rotateEnvironmentOk,
+  stageWrapUpload,
+  tokenOf,
 } from "./support/data-fixture.ts";
 import {
   aadFor,
@@ -540,12 +541,16 @@ describe("composite acceptance of the environment manifest (§12-5 = CRYPTO_SPEC
     const rotated = await rotateEnvironmentComposite(fixture, rotation);
     expect(rotated.status).toBe(500);
     const rotateBody = await rotateCompositeBody(fixture, rotation);
+    const staged = await stageWrapUpload(tokenOf(fixture.tokens, MEMBER), ENV, 2, rotation.deks);
+    if (staged.kind !== "staged") {
+      throw new Error("staging the rotation's wraps was refused");
+    }
     await expect(
       callProjectDo(projectId, (instance) =>
         instance.rotateEpoch({ userId: MEMBER }, testEnvironmentId(ENV), {
           parentHeadHashHex: rotateBody.parentHeadHashHex,
           entry: rotateBody.entry as ChainEntry & { readonly op: "rotate_epoch" },
-          deks: rotateBody.deks as readonly DekWrapInput[],
+          wrapUploadId: staged.uploadId,
           manifest: toManifestInput({
             ...rotateBody.manifest,
             environmentId: testEnvironmentId(rotateBody.manifest.environmentId),

@@ -81,6 +81,8 @@ describe("assertSecurityCriticalPayloadsStrict", () => {
       ["variables", "rename"],
       ["variables", "remove"],
       ["deks", "register"],
+      ["wrapUploads", "open"],
+      ["wrapUploads", "part"],
       ["auth", "recoveryPut"],
       ["keyWraps", "passkeyRegister"],
       ["keyWraps", "guardianCreate"],

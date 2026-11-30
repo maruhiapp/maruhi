@@ -30,6 +30,7 @@ import { mirrorLive } from "./handlers/handlers-mirror.ts";
 import { rotationLive } from "./handlers/handlers-rotation.ts";
 import { schemaPolicyLive } from "./handlers/handlers-schema-policy.ts";
 import { variablesLive } from "./handlers/handlers-variables.ts";
+import { wrapUploadsLive } from "./handlers/handlers-wrap-uploads.ts";
 import { makeOidcVerifier, OidcVerifier } from "./oidc.package/index.ts";
 import { makeWebhookNotifier, OpsNotifier, runOpsAlerts } from "./ops/ops-alerts.ts";
 import { runBackupSweep } from "./ops/ops-backup.ts";
@@ -117,7 +118,7 @@ async function buildHandler(env: Env): Promise<EnvHandler> {
     Layer.provide(authCliLive),
     Layer.provide(environmentsLive),
     Layer.provide(variablesLive),
-    Layer.provide(deksLive),
+    Layer.provide(Layer.mergeAll(deksLive, wrapUploadsLive)),
     Layer.provide(schemaPolicyLive),
     Layer.provide(invitesLive),
     Layer.provide(keyWrapsLive),

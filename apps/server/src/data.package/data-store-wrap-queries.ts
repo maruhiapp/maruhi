@@ -25,6 +25,25 @@ export const makeWrapQueries = (sql: SqlStorage) => ({
         .toArray()[0];
       return row === undefined ? 0 : numberColumn(row, "n");
     }),
+  firstWrapOfEpoch: (environmentId: EnvironmentId, epoch: number) =>
+    Effect.sync(() => {
+      const row = sql
+        .exec(
+          "SELECT recipient_class, recipient_user_id, recipient_enc_pub_digest_hex FROM dek_wraps WHERE environment_id = ? AND epoch = ? ORDER BY recipient_user_id, recipient_enc_pub_digest_hex LIMIT 1",
+          environmentId,
+          epoch,
+        )
+        .toArray()[0];
+      return row === undefined
+        ? null
+        : {
+            recipientUserId:
+              stringColumn(row, "recipient_class") === "server"
+                ? keyFingerprintColumn(row, "recipient_user_id")
+                : userIdColumn(row, "recipient_user_id"),
+            storedRecipientEncPubDigestHex: stringColumn(row, "recipient_enc_pub_digest_hex"),
+          };
+    }),
   countWrapRows: Effect.sync(() => {
     const row = sql.exec("SELECT COUNT(*) AS n FROM dek_wraps").toArray()[0];
     return row === undefined ? 0 : numberColumn(row, "n");

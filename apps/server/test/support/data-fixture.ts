@@ -160,6 +160,61 @@ export function requestJson(
   });
 }
 
+export const UNKNOWN_UPLOAD_ID = "00".repeat(16);
+
+export type StagedUpload =
+  | { readonly kind: "staged"; readonly uploadId: string }
+  | { readonly kind: "refused"; readonly response: Response };
+
+export async function stageWrapUpload(
+  token: string,
+  environmentId: string,
+  epoch: number,
+  deks: readonly WireWrappedDek[],
+): Promise<StagedUpload> {
+  const opened = await requestJson("POST", `/environments/${environmentId}/wrap-uploads`, token, {
+    epoch,
+  });
+  if (opened.status !== 200) {
+    await opened.body?.cancel();
+    return { kind: "staged", uploadId: UNKNOWN_UPLOAD_ID };
+  }
+  const { uploadId } = (await opened.json()) as { uploadId: string };
+  if (deks.length > 0) {
+    const part = await requestJson(
+      "POST",
+      `/environments/${environmentId}/wrap-uploads/${uploadId}/parts`,
+      token,
+      { deks },
+    );
+    if (part.status !== 200) {
+      return { kind: "refused", response: part };
+    }
+  }
+  return { kind: "staged", uploadId };
+}
+
+export async function stagedUploadIdOf(staged: StagedUpload): Promise<string> {
+  if (staged.kind === "refused") {
+    throw new Error(
+      `wrap upload refused: ${staged.response.status} ${await staged.response.text()}`,
+    );
+  }
+  return staged.uploadId;
+}
+
+export async function commitWrapUpload(
+  token: string,
+  environmentId: string,
+  uploadId: string,
+): Promise<Response> {
+  return requestJson(
+    "POST",
+    `/environments/${environmentId}/wrap-uploads/${uploadId}/commit`,
+    token,
+  );
+}
+
 function advanceHead(fixture: DataFixture, body: { headSeq: number; headHashHex: string }): void {
   fixture.head = { seq: body.headSeq, hashHex: body.headHashHex };
 }
@@ -365,6 +420,15 @@ export async function createEnvironmentComposite(
       compositeHashHex: entryHash,
       values: [],
     }));
+  const staged = await stageWrapUpload(
+    tokenOf(fixture.tokens, actorUserId),
+    input.environmentId,
+    1,
+    input.deks,
+  );
+  if (staged.kind === "refused") {
+    return staged.response;
+  }
   const response = await requestJson(
     "POST",
     "/environments",
@@ -373,7 +437,7 @@ export async function createEnvironmentComposite(
       parentHeadHashHex: input.parentHeadHashHex ?? fixture.head.hashHex,
       entry,
       statement,
-      deks: input.deks,
+      wrapUploadId: staged.uploadId,
       manifest,
       checkpoint,
     },
@@ -617,7 +681,6 @@ export async function rotateCompositeBody(fixture: DataFixture, input: RotateCom
   return {
     parentHeadHashHex: input.parentHeadHashHex ?? fixture.head.hashHex,
     entry,
-    deks: input.deks,
     manifest,
     checkpoint,
   };
@@ -630,11 +693,20 @@ export async function rotateEnvironmentComposite(
   const actorUserId = input.actorUserId ?? MEMBER;
   const last = fixture.manifests.get(input.environmentId);
   const body = await rotateCompositeBody(fixture, input);
+  const staged = await stageWrapUpload(
+    tokenOf(fixture.tokens, actorUserId),
+    input.environmentId,
+    input.newEpoch,
+    input.deks,
+  );
+  if (staged.kind === "refused") {
+    return staged.response;
+  }
   const response = await requestJson(
     "POST",
     `/environments/${input.urlEnvironmentId ?? input.environmentId}/rotate`,
     tokenOf(fixture.tokens, actorUserId),
-    body,
+    { ...body, wrapUploadId: staged.uploadId },
   );
   if (response.status === 200) {
     advanceHead(

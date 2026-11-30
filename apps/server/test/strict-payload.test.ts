@@ -140,7 +140,7 @@ describe("environment create / rotation composite (§12-4)", () => {
       parentHeadHashHex: fixture.head.hashHex,
       entry: unsignedEntry("create_environment", entryPayload),
       statement: unsignedEnvStatement({ status: "active", metaVersion: 1, prevMetaSigHashHex: "" }),
-      deks: [],
+      wrapUploadId: "00".repeat(16),
       manifest: {
         ...unsignedManifest(),
         variablesDigestHex: "ab".repeat(32),
@@ -168,7 +168,7 @@ describe("environment create / rotation composite (§12-4)", () => {
         reason: "test",
         dekCommitmentHex: "12".repeat(32),
       }),
-      deks: [],
+      wrapUploadId: "00".repeat(16),
       manifest: {
         ...unsignedManifest(),
         epoch: 2,
@@ -213,7 +213,7 @@ describe("environment create / rotation composite (§12-4)", () => {
         dekCommitmentHex: "12".repeat(32),
       }),
       statement: unsignedEnvStatement({ status: "active", metaVersion: 1, prevMetaSigHashHex: "" }),
-      deks: [],
+      wrapUploadId: "00".repeat(16),
       manifest: { ...unsignedManifest(), variablesDigestHex: "ab".repeat(32) },
     };
     expect((await create(createClean)).status).toBe(400);
@@ -230,7 +230,7 @@ describe("environment create / rotation composite (§12-4)", () => {
         reason: "test",
         dekCommitmentHex: "12".repeat(32),
       }),
-      deks: [],
+      wrapUploadId: "00".repeat(16),
       manifest: {
         ...unsignedManifest(),
         epoch: 2,
@@ -380,6 +380,34 @@ describe("DEK wrap registration (§12-6)", () => {
     };
     await expectStrictReject(send, { deks: [wrap] });
     await expectNestedReject(send, { deks: [{ ...wrap, [PROBE_KEY]: true }] });
+  });
+});
+
+describe("wrap uploads (§12-12)", () => {
+  it("open and part reject an unknown field with 400 (root and nested wrap)", async () => {
+    const open = sendJson(
+      "POST",
+      dataUrl(`/environments/${ENV}/wrap-uploads`),
+      bearer(token(OWNER)),
+    );
+    await expectStrictReject(open, { epoch: 1 });
+    const part = sendJson(
+      "POST",
+      dataUrl(`/environments/${ENV}/wrap-uploads/${"00".repeat(16)}/parts`),
+      bearer(token(OWNER)),
+    );
+    const wrap = {
+      suite: "maruhi/v2",
+      epoch: 1,
+      recipientClass: "member",
+      recipientUserId: OWNER,
+      recipientEncPubDigestHex: "ab".repeat(32),
+      encHex: "cd".repeat(1120),
+      ciphertextHex: "ef".repeat(48),
+      signatureHex: "00".repeat(64),
+    };
+    await expectStrictReject(part, { deks: [wrap] });
+    await expectNestedReject(part, { deks: [{ ...wrap, [PROBE_KEY]: true }] });
   });
 });
 

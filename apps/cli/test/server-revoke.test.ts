@@ -37,7 +37,7 @@ import {
   lastHashOf,
   servedChain,
 } from "./support/chain-handler.ts";
-import type { WireRotateBody } from "./support/env-rotate.ts";
+import { rotateBodyOf, type WireRotateBody } from "./support/env-rotate.ts";
 import { makeTestEnv, seedConfig, seedSession, type TestEnv } from "./support/env.ts";
 import {
   type EndpointAnswer,
@@ -226,7 +226,7 @@ async function makeRevokeServer(input: {
       if (injected !== undefined) {
         return injected;
       }
-      const body = request.body as WireRotateBody;
+      const body = rotateBodyOf(request.body);
       rotateBodies.push(body);
       entries.push(body.entry, body.checkpoint);
       hashes.push(

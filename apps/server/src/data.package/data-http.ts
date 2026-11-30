@@ -42,6 +42,7 @@ import {
   VariableConflictError,
   VariableNotFoundError,
   VersionConflictError,
+  WrapUploadNotFoundError,
 } from "@maruhi/api-schema";
 import type { EnvironmentId, ProjectId, TokenPermission, VariableId } from "@maruhi/core";
 import { auditActorOf, RequestAuth } from "@maruhi/core";
@@ -260,6 +261,7 @@ type DataApiError =
   | DekWrapRejectedError
   | DekWrapExistsError
   | DekWrapNotFoundError
+  | WrapUploadNotFoundError
   | RotationFlagNotFoundError
   | RotationProposalNotFoundError
   | RotationProposalRejectedError
@@ -333,6 +335,7 @@ const rejectionErrors = {
       recipientUserId: rejection.recipientUserId,
       storedRecipientEncPubDigestHex: rejection.storedRecipientEncPubDigestHex,
     }),
+  "wrap-upload-not-found": () => new WrapUploadNotFoundError({}),
   "dek-wrap-not-found": (rejection) =>
     new DekWrapNotFoundError({
       epoch: rejection.epoch,

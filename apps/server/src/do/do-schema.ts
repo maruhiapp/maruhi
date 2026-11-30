@@ -232,6 +232,27 @@ const PROJECT_DO_DDL = [
      id INTEGER PRIMARY KEY CHECK (id = 1),
      seq INTEGER NOT NULL
    )`,
+  `CREATE TABLE wrap_uploads (
+     upload_id TEXT PRIMARY KEY,
+     owner_user_id TEXT NOT NULL UNIQUE,
+     environment_id TEXT NOT NULL,
+     epoch INTEGER NOT NULL,
+     signer_key_fingerprint TEXT,
+     created_at INTEGER NOT NULL,
+     expires_at INTEGER NOT NULL
+   )`,
+  `CREATE TABLE wrap_upload_wraps (
+     upload_id TEXT NOT NULL,
+     recipient_class TEXT NOT NULL,
+     recipient_user_id TEXT NOT NULL,
+     recipient_enc_pub_digest_hex TEXT NOT NULL,
+     suite TEXT NOT NULL,
+     enc_hex TEXT NOT NULL,
+     ciphertext_hex TEXT NOT NULL,
+     signature_hex TEXT NOT NULL,
+     staged_bytes INTEGER NOT NULL,
+     PRIMARY KEY (upload_id, recipient_user_id, recipient_enc_pub_digest_hex)
+   )`,
 ];
 
 export interface ProjectDoMigration {
@@ -245,7 +266,7 @@ export interface ProjectDoMigrationPlan {
   readonly steps: readonly ProjectDoMigration[];
 }
 
-const PROJECT_DO_BASE_VERSION = 10;
+const PROJECT_DO_BASE_VERSION = 11;
 
 const PROJECT_DO_BASE_TABLES: readonly string[] = [
   "chain_entries",
@@ -343,6 +364,8 @@ const MUTATION_UNTRACKED_TABLES: ReadonlySet<string> = new Set([
   "mirror_state",
   "mutation_state",
   "schema_meta",
+  "wrap_uploads",
+  "wrap_upload_wraps",
 ]);
 
 function mutationTriggers(table: string): readonly string[] {
@@ -364,7 +387,12 @@ export const PROJECT_DO_TABLES: readonly string[] = [
   ...PROJECT_DO_MIGRATIONS.steps.flatMap((step) => step.tables),
 ];
 
-export const PROJECT_DO_LOCAL_TABLES: readonly string[] = ["mirror_state", "mutation_state"];
+export const PROJECT_DO_LOCAL_TABLES: readonly string[] = [
+  "mirror_state",
+  "mutation_state",
+  "wrap_uploads",
+  "wrap_upload_wraps",
+];
 
 const SCHEMA_META_DDL = `CREATE TABLE IF NOT EXISTS schema_meta (
   id INTEGER PRIMARY KEY CHECK (id = 1),

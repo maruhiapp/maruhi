@@ -27,6 +27,7 @@ import {
   type VectorEntry,
 } from "./chain-vectors.ts";
 import { identityOf, signerOf, wrapDekForAll } from "./data-crypto.ts";
+import { UNKNOWN_UPLOAD_ID } from "./data-fixture.ts";
 import { resetProjectDo } from "./project-do.ts";
 
 export const VECTOR_ORG = "org-vector-0001";
@@ -227,13 +228,39 @@ export async function submitComposite(
       valuesDigestHex: await valuesDigestOf([]),
     }),
   });
+  const requestHeaders = { ...JSON_HEADERS, ...(headers ?? bearer(tokenFor(entry.actor.userId))) };
+  const uploads = `${BASE}/projects/${vectorProjectId}/environments/${environmentId}/wrap-uploads`;
+  const opened = await SELF.fetch(uploads, {
+    method: "POST",
+    headers: requestHeaders,
+    body: JSON.stringify({ epoch }),
+  });
+  const wrapUploadId =
+    opened.status === 200
+      ? ((await opened.json()) as { uploadId: string }).uploadId
+      : UNKNOWN_UPLOAD_ID;
+  if (opened.status === 200 && deks.length > 0) {
+    const part = await SELF.fetch(`${uploads}/${wrapUploadId}/parts`, {
+      method: "POST",
+      headers: requestHeaders,
+      body: JSON.stringify({ deks }),
+    });
+    await part.body?.cancel();
+  }
   const body =
     entry.op === "create_environment"
-      ? { parentHeadHashHex: entry.prevHashHex, entry, statement, deks, manifest, checkpoint }
-      : { parentHeadHashHex: entry.prevHashHex, entry, deks, manifest, checkpoint };
+      ? {
+          parentHeadHashHex: entry.prevHashHex,
+          entry,
+          statement,
+          wrapUploadId,
+          manifest,
+          checkpoint,
+        }
+      : { parentHeadHashHex: entry.prevHashHex, entry, wrapUploadId, manifest, checkpoint };
   const response = await SELF.fetch(url, {
     method: "POST",
-    headers: { ...JSON_HEADERS, ...(headers ?? bearer(tokenFor(entry.actor.userId))) },
+    headers: requestHeaders,
     body: JSON.stringify(body),
   });
   if (response.status === 200) {

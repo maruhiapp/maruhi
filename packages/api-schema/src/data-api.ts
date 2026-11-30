@@ -64,8 +64,9 @@ import {
   VariableConflictError,
   VariableNotFoundError,
   VersionConflictError,
+  WrapUploadNotFoundError,
 } from "./errors.package/index.ts";
-import { PositiveInt, Sha256Hex } from "./hex.ts";
+import { PositiveInt, Sha256Hex, WrapUploadIdHex } from "./hex.ts";
 import { strictPayload } from "./strict.ts";
 
 const projectParams = { projectId: ProjectIdSchema };
@@ -156,7 +157,7 @@ export const environmentsGroup = HttpApiGroup.make("environments")
           parentHeadHashHex: Sha256Hex,
           entry: CreateEnvironmentEntrySchema,
           statement: CreateEnvironmentMetaStatementSchema,
-          deks: Schema.Array(WrappedDekSchema),
+          wrapUploadId: WrapUploadIdHex,
           manifest: CreateEnvironmentManifestSchema,
           checkpoint: CheckpointEntrySchema,
         }),
@@ -189,7 +190,7 @@ export const environmentsGroup = HttpApiGroup.make("environments")
         Schema.Struct({
           parentHeadHashHex: Sha256Hex,
           entry: RotateEpochEntrySchema,
-          deks: Schema.Array(WrappedDekSchema),
+          wrapUploadId: WrapUploadIdHex,
           manifest: EnvironmentManifestSchema,
           checkpoint: CheckpointEntrySchema,
         }),
@@ -535,6 +536,69 @@ export const deksGroup = HttpApiGroup.make("deks")
         DataLimitExceededError,
       ],
     }).middleware(AuthMiddleware),
+  );
+
+export const WrapUploadOpenSchema = Schema.Struct({
+  uploadId: WrapUploadIdHex,
+  expiresAtMs: Schema.Number,
+});
+
+export const WrapUploadPartResultSchema = Schema.Struct({
+  wrapCount: Schema.Number,
+  expiresAtMs: Schema.Number,
+});
+
+const wrapUploadParams = { ...environmentParams, uploadId: WrapUploadIdHex };
+
+export const wrapUploadsGroup = HttpApiGroup.make("wrapUploads")
+  .add(
+    HttpApiEndpoint.post("open", "/projects/:projectId/environments/:environmentId/wrap-uploads", {
+      params: environmentParams,
+      payload: strictPayload(Schema.Struct({ epoch: PositiveInt })),
+      success: WrapUploadOpenSchema,
+      error: [ProjectNotFoundError, ForbiddenError, EnvironmentNotFoundError, DekWrapRejectedError],
+    }).middleware(AuthMiddleware),
+  )
+  .add(
+    HttpApiEndpoint.post(
+      "part",
+      "/projects/:projectId/environments/:environmentId/wrap-uploads/:uploadId/parts",
+      {
+        params: wrapUploadParams,
+        payload: strictPayload(
+          Schema.Struct({
+            deks: Schema.Array(WrappedDekSchema).check(Schema.isMinLength(1)),
+          }),
+        ),
+        success: WrapUploadPartResultSchema,
+        error: [
+          ProjectNotFoundError,
+          ForbiddenError,
+          WrapUploadNotFoundError,
+          DekWrapRejectedError,
+          DataLimitExceededError,
+        ],
+      },
+    ).middleware(AuthMiddleware),
+  )
+  .add(
+    HttpApiEndpoint.post(
+      "commit",
+      "/projects/:projectId/environments/:environmentId/wrap-uploads/:uploadId/commit",
+      {
+        params: wrapUploadParams,
+        success: HttpApiSchema.NoContent,
+        error: [
+          ProjectNotFoundError,
+          ForbiddenError,
+          WrapUploadNotFoundError,
+          EnvironmentNotFoundError,
+          DekWrapRejectedError,
+          DekWrapExistsError,
+          DataLimitExceededError,
+        ],
+      },
+    ).middleware(AuthMiddleware),
   );
 
 export const SchemaPolicyResultSchema = Schema.Struct({ schemaPolicy: SchemaPolicySchema });

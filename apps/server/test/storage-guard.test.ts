@@ -6,6 +6,7 @@ import {
   membershipGroup,
   schemaPolicyGroup,
   variablesGroup,
+  wrapUploadsGroup,
 } from "@maruhi/api-schema";
 import type { ChainEntry } from "@maruhi/crypto";
 import { testKeyFingerprintHex, testUserId, testVariableId } from "@maruhi/crypto/test-support";
@@ -75,6 +76,11 @@ import {
   pushVersionProgram,
   renameVariableProgram,
 } from "../src/programs/programs-variable.ts";
+import {
+  commitWrapUploadProgram,
+  openWrapUploadProgram,
+  stageWrapPartProgram,
+} from "../src/programs/programs-wrap-upload.ts";
 import { makeServerKey, ServerKey } from "../src/server-key.ts";
 import { ServerLoggerLive } from "../src/server-logger.ts";
 import { makeStorageMeter, StorageMeter, storageGuardDecision } from "../src/storage-guard.ts";
@@ -99,6 +105,7 @@ import {
   unsignedPayload,
   unsignedVariableStatement,
   VAR,
+  wrapsFor,
 } from "./support/data-scenario.ts";
 import {
   backfillServerWrap,
@@ -256,6 +263,7 @@ describe("error contract â€” every endpoint on a rejection-effective surface dec
       "schemaPolicy.set": schemaPolicyGroup.endpoints.set,
       "audit.auditHead": auditGroup.endpoints.auditHead,
       "environments.rotate": environmentsGroup.endpoints.rotate,
+      "wrapUploads.commit": wrapUploadsGroup.endpoints.commit,
     };
     for (const [label, endpoint] of Object.entries(guarded)) {
       const error = Effect.runSync(
@@ -417,7 +425,7 @@ describe("acceptance-path wiring â€” a DO at or above the rejection threshold (Â
                   parentHeadHashHex: fixture.head.hashHex,
                   entry: createEnv.entry as ChainEntry & { readonly op: "create_environment" },
                   statement: dummyEnvStatement("New"),
-                  deks: [],
+                  wrapUploadId: "00".repeat(16),
                   manifest: dummyManifest(),
                   checkpoint: checkpoint.entry as ChainEntry & { readonly op: "checkpoint" },
                 },
@@ -550,6 +558,39 @@ describe("acceptance-path wiring â€” a DO at or above the rejection threshold (Â
     });
   });
 
+  it("keeps opening and staging a wrap upload open and refuses its standalone commit (Â§12-12)", async () => {
+    await createEnvironmentOk(fixture, ENV, "App");
+    const [wrap] = await wrapsFor(ENV, [OWNER], 2, OWNER);
+    if (wrap === undefined) throw new Error("missing wrap");
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await runInProject(DO_STORAGE_REJECT_BYTES, async (run) => {
+        const cache: StateCache = { current: null, chain: null };
+        const environmentId = testEnvironmentId(ENV);
+        const opened = await run(openWrapUploadProgram(actor(OWNER), environmentId, 2, cache));
+        if (!Exit.isSuccess(opened)) throw new Error("open refused under rejection");
+        const { uploadId } = opened.value;
+        const staged = await run(
+          stageWrapPartProgram(
+            actor(OWNER),
+            environmentId,
+            uploadId,
+            [{ ...wrap, recipientClass: "member", recipientUserId: testUserId(OWNER) }],
+            cache,
+          ),
+        );
+        expect(Exit.isSuccess(staged)).toBe(true);
+        expect(
+          rejectionOf(
+            await run(commitWrapUploadProgram(actor(OWNER), environmentId, uploadId, cache)),
+          ),
+        ).toEqual(STORAGE_REJECTION);
+      });
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
   it("keeps reads, deletions, revocations, rotation, attestation, checkpoint and settings open", async () => {
     const dek = await createEnvironmentOk(fixture, ENV, "App");
     await createVariableOk(dek, VAR, "DATABASE_URL", "postgres://alpha");
@@ -677,7 +718,7 @@ describe("acceptance-path wiring â€” a DO at or above the rejection threshold (Â
               {
                 parentHeadHashHex: fixture.head.hashHex,
                 entry: rotate.entry as ChainEntry & { readonly op: "rotate_epoch" },
-                deks: [],
+                wrapUploadId: "00".repeat(16),
                 manifest: dummyManifest(),
                 checkpoint: checkpoint.entry as ChainEntry & { readonly op: "checkpoint" },
               },

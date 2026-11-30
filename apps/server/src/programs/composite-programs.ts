@@ -31,11 +31,7 @@ import {
   requireRoleInScope,
   storedEnvMeta,
 } from "../data.package/index.ts";
-import {
-  dekRegisteredEvent,
-  ensureWrapSetAcceptable,
-  expectedWrapRecipientCount,
-} from "../dek-wraps.ts";
+import { dekRegisteredEvent, ensureInitialWrapSetAcceptable } from "../dek-wraps.ts";
 import {
   ensureParentHead,
   insertAcceptedEntryPairSync,
@@ -47,6 +43,7 @@ import type { StateCache, StoredChain } from "../do/chain-store.ts";
 import { ChainStore, deriveStoredState, updateStateCache } from "../do/chain-store.ts";
 import { ensureEnvironmentQuota, requireActiveEnvironment } from "../quotas.ts";
 import { ensureStorageAdmitsGrowth } from "../storage-guard.ts";
+import { stagedWrapsForComposite } from "./programs-wrap-upload.ts";
 
 export interface EnvironmentChainResultValue {
   readonly environmentId: EnvironmentId;
@@ -88,32 +85,34 @@ const ensureCompositeScope = Effect.fn("composite-programs.ensureCompositeScope"
 
 const ensureCompositeWrapSet = Effect.fn("composite-programs.ensureCompositeWrapSet")(
   function* (input: {
+    readonly actor: DataActor;
     readonly projectId: ProjectId;
     readonly environmentId: EnvironmentId;
     readonly appliedState: ChainState;
     readonly member: MemberWithDevice;
     readonly establishedEpoch: number;
-    readonly deks: readonly DekWrapInput[];
+    readonly wrapUploadId: string;
   }) {
-    for (const wrap of input.deks) {
-      if (wrap.epoch !== input.establishedEpoch) {
-        return yield* rejectData({ kind: "dek-wrap-rejected", reason: "epoch-out-of-range" });
-      }
-    }
-    const signer = yield* ensureWrapSetAcceptable(
-      input.projectId,
-      input.environmentId,
-      input.appliedState,
-      input.member,
-      input.establishedEpoch,
-      input.deks,
+    const deks = yield* stagedWrapsForComposite({
+      actor: input.actor,
+      state: input.appliedState,
+      environmentId: input.environmentId,
+      uploadId: input.wrapUploadId,
+      establishedEpoch: input.establishedEpoch,
+      member: input.member,
+    });
+    yield* ensureInitialWrapSetAcceptable(
+      {
+        projectId: input.projectId,
+        environmentId: input.environmentId,
+        state: input.appliedState,
+        caller: input.member,
+        epoch: input.establishedEpoch,
+        signerKeyFingerprintHex: input.member.keyFingerprintHex,
+      },
+      deks,
     );
-    if (signer !== null && signer.keyFingerprintHex !== input.member.keyFingerprintHex) {
-      return yield* rejectData({ kind: "dek-wrap-rejected", reason: "signature-invalid" });
-    }
-    if (input.deks.length !== expectedWrapRecipientCount(input.appliedState, input.environmentId)) {
-      return yield* rejectData({ kind: "dek-wrap-rejected", reason: "recipient-missing" });
-    }
+    return deks;
   },
 );
 
@@ -187,7 +186,10 @@ interface CompositeWriteContext {
   readonly chainStore: {
     readonly insertSync: (entry: ChainEntry, entryHashHex: string, canonicalBytes: number) => void;
   };
-  readonly dataStore: { readonly write: DataWriteOps };
+  readonly dataStore: {
+    readonly write: DataWriteOps;
+    readonly deleteWrapUpload: (uploadId: string) => void;
+  };
   readonly audit: {
     readonly appendSync: (event: AuditEventInput) => void;
     readonly appendManySync: (events: readonly AuditEventInput[]) => void;
@@ -201,8 +203,10 @@ interface CompositeWriteContext {
 
 function insertCompositeWrapsSync(
   context: CompositeWriteContext,
+  wrapUploadId: string,
   deks: readonly DekWrapInput[],
 ): void {
+  context.dataStore.deleteWrapUpload(wrapUploadId);
   for (const wrap of deks) {
     context.dataStore.write.insertWrap(context.environmentId, wrap, context.member, context.nowMs);
   }
@@ -214,7 +218,10 @@ function insertCompositeWrapsSync(
 }
 
 const makeWriteContext = Effect.fn("composite-programs.makeWriteContext")(function* (input: {
-  readonly dataStore: { readonly write: DataWriteOps };
+  readonly dataStore: {
+    readonly write: DataWriteOps;
+    readonly deleteWrapUpload: (uploadId: string) => void;
+  };
   readonly actor: DataActor;
   readonly member: MemberWithDevice;
   readonly environmentId: EnvironmentId;
@@ -253,7 +260,7 @@ export const createEnvironmentCompositeProgram = Effect.fn(
     readonly parentHeadHashHex: string;
     readonly entry: ChainEntry & { readonly op: "create_environment" };
     readonly statement: MetaStatementInput;
-    readonly deks: readonly DekWrapInput[];
+    readonly wrapUploadId: string;
     readonly manifest: EnvManifestInput;
     readonly checkpoint: ChainEntry & { readonly op: "checkpoint" };
   },
@@ -324,13 +331,14 @@ export const createEnvironmentCompositeProgram = Effect.fn(
     envMeta: { metaVersion: input.statement.metaVersion, sigHashHex: metaSignedBytesHashHex },
   });
   yield* ensureCheckpointValuesDigest(checkpointTuple, []);
-  yield* ensureCompositeWrapSet({
+  const deks = yield* ensureCompositeWrapSet({
+    actor,
     projectId,
     environmentId,
     appliedState,
     member,
     establishedEpoch: 1,
-    deks: input.deks,
+    wrapUploadId: input.wrapUploadId,
   });
   const writeContext = yield* makeWriteContext({
     dataStore: store,
@@ -371,7 +379,7 @@ export const createEnvironmentCompositeProgram = Effect.fn(
         actorKeyFingerprintHex: member.keyFingerprintHex,
       }),
     );
-    insertCompositeWrapsSync(writeContext, input.deks);
+    insertCompositeWrapsSync(writeContext, input.wrapUploadId, deks);
     store.write.upsertCheckpointSnapshot(
       environmentId,
       {
@@ -398,7 +406,7 @@ export const rotateEpochCompositeProgram = Effect.fn(
   input: {
     readonly parentHeadHashHex: string;
     readonly entry: ChainEntry & { readonly op: "rotate_epoch" };
-    readonly deks: readonly DekWrapInput[];
+    readonly wrapUploadId: string;
     readonly manifest: EnvManifestInput;
     readonly checkpoint: ChainEntry & { readonly op: "checkpoint" };
   },
@@ -450,13 +458,14 @@ export const rotateEpochCompositeProgram = Effect.fn(
     store.checkpointValueEntries(environmentId),
   );
   yield* ensureCheckpointValuesDigest(checkpointTuple, snapshotValues);
-  yield* ensureCompositeWrapSet({
+  const deks = yield* ensureCompositeWrapSet({
+    actor,
     projectId,
     environmentId,
     appliedState,
     member,
     establishedEpoch: input.entry.payload.newEpoch,
-    deks: input.deks,
+    wrapUploadId: input.wrapUploadId,
   });
   const writeContext = yield* makeWriteContext({
     dataStore: yield* DataStore,
@@ -481,7 +490,7 @@ export const rotateEpochCompositeProgram = Effect.fn(
       { userId: member.userId, keyFingerprintHex: member.keyFingerprintHex },
       writeContext.nowMs,
     );
-    insertCompositeWrapsSync(writeContext, input.deks);
+    insertCompositeWrapsSync(writeContext, input.wrapUploadId, deks);
     writeContext.dataStore.write.upsertCheckpointSnapshot(
       environmentId,
       {

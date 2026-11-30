@@ -13,7 +13,13 @@ import { authGroup } from "./auth-api.ts";
 import { authCliGroup } from "./auth-cli-api.ts";
 import { AuthMiddleware } from "./auth-middleware.ts";
 import { ChainEntrySchema, RoleSchema } from "./chain.ts";
-import { deksGroup, environmentsGroup, schemaPolicyGroup, variablesGroup } from "./data-api.ts";
+import {
+  deksGroup,
+  environmentsGroup,
+  schemaPolicyGroup,
+  variablesGroup,
+  wrapUploadsGroup,
+} from "./data-api.ts";
 import { devicesGroup } from "./devices-api.ts";
 import {
   AttestationRateLimitedError,
@@ -158,6 +164,7 @@ export const maruhiApi = HttpApi.make("maruhi")
   .add(environmentsGroup)
   .add(variablesGroup)
   .add(deksGroup)
+  .add(wrapUploadsGroup)
   .add(schemaPolicyGroup)
   .add(invitesGroup)
   .add(keyWrapsGroup)

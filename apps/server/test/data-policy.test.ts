@@ -25,14 +25,15 @@ import {
   MAX_DEK_WRAPS_PER_REQUEST,
   MAX_ENVIRONMENT_ROWS,
   MAX_PROJECT_DEK_WRAP_ROWS,
+  MAX_REQUEST_BODY_BYTES,
   MAX_VARIABLE_ROWS_PER_ENVIRONMENT,
 } from "../src/policy.ts";
 import { wrapRowsExceeded } from "../src/quotas.ts";
 import { identityOf, vectorKeyOf, wrapDekForAll } from "./support/data-crypto.ts";
 import {
   ALL_MEMBERS,
+  commitWrapUpload,
   createEnvironmentOk,
-  createEnvironmentStatement,
   createEnvironmentWith,
   MEMBER,
   OWNER,
@@ -40,7 +41,10 @@ import {
   READER,
   requestJson,
   rotateEnvironmentComposite,
+  stagedUploadIdOf,
+  stageWrapUpload,
   STRANGER,
+  UNKNOWN_UPLOAD_ID,
 } from "./support/data-fixture.ts";
 import {
   aadFor,
@@ -94,32 +98,15 @@ describe("suite persistence and the wire (§12-2 / CRYPTO_SPEC §2 design princi
   it("rejects wraps without a suite or with an unpinned suite (400 Schema)", async () => {
     const base = await wrapsFor(ENV, ALL_MEMBERS);
     const stripped = base.map(({ suite: _suite, ...rest }) => rest);
-    const { entry } = await signEntryAt({
-      seq: fixture.head.seq + 1,
-      prevHashHex: fixture.head.hashHex,
-      actor: identityOf(OWNER),
-      operation: {
-        op: "create_environment",
-        payload: { environmentId: testEnvironmentId(ENV), dekCommitmentHex: "ab".repeat(32) },
-      },
+    const opened = await requestJson("POST", `/environments/${ENV}/wrap-uploads`, token(OWNER), {
+      epoch: 1,
     });
-    const compositeBase = {
-      parentHeadHashHex: fixture.head.hashHex,
-      entry,
-      statement: await createEnvironmentStatement({
-        authorUserId: OWNER,
-        environmentId: ENV,
-        name: "App",
-        head: fixture.head,
-      }),
-    };
-    const missing = await requestJson("POST", "/environments", token(OWNER), {
-      ...compositeBase,
-      deks: stripped,
-    });
+    expect(opened.status).toBe(200);
+    const { uploadId } = (await opened.json()) as { uploadId: string };
+    const parts = `/environments/${ENV}/wrap-uploads/${uploadId}/parts`;
+    const missing = await requestJson("POST", parts, token(OWNER), { deks: stripped });
     expect(missing.status).toBe(400);
-    const wrong = await requestJson("POST", "/environments", token(OWNER), {
-      ...compositeBase,
+    const wrong = await requestJson("POST", parts, token(OWNER), {
       deks: base.map((wrap) => ({ ...wrap, suite: "maruhi/v3" })),
     });
     expect(wrong.status).toBe(400);
@@ -203,7 +190,7 @@ describe("quantity policy (the rest of §12-8: environment / variable / wrap cou
     });
   });
 
-  it("caps DEK wraps per request (422 dek-wraps-per-request; at maruhi/v2 sizes the body cap answers 413 first)", async () => {
+  it("caps DEK wraps per request (422 dek-wraps-per-request, inside the request-body cap)", async () => {
     expect(checkWrapRequestCount(MAX_DEK_WRAPS_PER_REQUEST)).toBeNull();
     expect(checkWrapRequestCount(MAX_DEK_WRAPS_PER_REQUEST + 1)).toEqual({
       kind: "limit-exceeded",
@@ -221,10 +208,15 @@ describe("quantity policy (the rest of §12-8: environment / variable / wrap cou
       ciphertextHex: "ef".repeat(48),
       signatureHex: "00".repeat(64),
     }));
+    expect(JSON.stringify({ deks }).length).toBeLessThan(MAX_REQUEST_BODY_BYTES);
     const response = await requestJson("POST", `/environments/${ENV}/deks`, token(MEMBER), {
       deks,
     });
-    expect(response.status).toBe(413);
+    expect(response.status).toBe(422);
+    await expect(response.json()).resolves.toMatchObject({
+      resource: "dek-wraps-per-request",
+      limit: MAX_DEK_WRAPS_PER_REQUEST,
+    });
   });
 
   it("caps cumulative dek-wrap rows across every insertion path (422 §12-8, unit + plumbing)", async () => {
@@ -300,9 +292,8 @@ describe("quantity policy (the rest of §12-8: environment / variable / wrap cou
       recipientUserIds: ALL_MEMBERS,
       signerUserId: MEMBER,
     });
-    const reRegistered = await requestJson("POST", `/environments/${ENV}/deks`, token(MEMBER), {
-      deks: complete,
-    });
+    const uploadId = await stagedUploadIdOf(await stageWrapUpload(token(MEMBER), ENV, 1, complete));
+    const reRegistered = await commitWrapUpload(token(MEMBER), ENV, uploadId);
     expect(reRegistered.status).toBe(422);
     await expect(reRegistered.json()).resolves.toMatchObject({
       resource: "dek-wrap-rows",
@@ -313,10 +304,35 @@ describe("quantity policy (the rest of §12-8: environment / variable / wrap cou
       projectId,
       "DELETE FROM dek_wraps WHERE recipient_user_id = 'u-seed-extra'",
     );
-    const retried = await requestJson("POST", `/environments/${ENV}/deks`, token(MEMBER), {
-      deks: complete,
-    });
+    const retried = await commitWrapUpload(token(MEMBER), ENV, uploadId);
     expect(retried.status).toBe(204);
+
+    const removedReader = await requestJson("DELETE", `/environments/${ENV}/deks`, token(OWNER), {
+      wraps: [
+        {
+          epoch: 1,
+          recipientClass: "member" as const,
+          recipientUserId: READER,
+          recipientEncPubDigestHex: vectorKeyOf(READER).enc_pub_digest_hex,
+        },
+      ],
+    });
+    expect(removedReader.status).toBe(204);
+    await queryProjectDo(
+      projectId,
+      `INSERT INTO dek_wraps
+         (environment_id, epoch, recipient_user_id, suite, recipient_enc_pub_digest_hex, enc_hex, ciphertext_hex,
+          signature_hex, signer_user_id, signer_key_fingerprint, created_at)
+       VALUES ('env-wrap-seed', 0, 'u-seed-extra', 'maruhi/v2', '', '', '', '', '', '', 0)`,
+    );
+    const appended = await requestJson("POST", `/environments/${ENV}/deks`, token(MEMBER), {
+      deks: complete.filter((wrap) => wrap.recipientUserId === READER),
+    });
+    expect(appended.status).toBe(422);
+    await expect(appended.json()).resolves.toMatchObject({
+      resource: "dek-wrap-rows",
+      limit: MAX_PROJECT_DEK_WRAP_ROWS,
+    });
   });
 });
 
@@ -367,7 +383,7 @@ describe("judgment order and the Schema boundary (§12-3 / §12-2)", () => {
           chainHeadSeq: fixture.head.seq,
           signatureHex: "00".repeat(64),
         },
-        deks: [],
+        wrapUploadId: UNKNOWN_UPLOAD_ID,
       });
       expect(response.status).toBe(400);
     }
@@ -403,7 +419,7 @@ describe("judgment order and the Schema boundary (§12-3 / §12-2)", () => {
           chainHeadSeq: fixture.head.seq,
           signatureHex: "00".repeat(64),
         },
-        deks: [],
+        wrapUploadId: UNKNOWN_UPLOAD_ID,
       });
       expect(response.status).toBe(400);
     }
@@ -569,6 +585,7 @@ describe("deriving the error contract from declarations (data-http.ts unwrapData
       storedRecipientEncPubDigestHex: "ab".repeat(32),
     },
     "dek-wrap-not-found": { kind: "dek-wrap-not-found", epoch: 2, recipientUserId: READER },
+    "wrap-upload-not-found": { kind: "wrap-upload-not-found" },
     "rotation-flag-not-found": {
       kind: "rotation-flag-not-found",
       environmentId: testEnvironmentId("env-contract"),
@@ -625,6 +642,7 @@ describe("deriving the error contract from declarations (data-http.ts unwrapData
     "dek-wrap-rejected": "DekWrapRejected",
     "dek-wrap-exists": "DekWrapExists",
     "dek-wrap-not-found": "DekWrapNotFound",
+    "wrap-upload-not-found": "WrapUploadNotFound",
     "rotation-flag-not-found": "RotationFlagNotFound",
     "limit-exceeded": "DataLimitExceeded",
     "rotation-proposal-not-found": "RotationProposalNotFound",
