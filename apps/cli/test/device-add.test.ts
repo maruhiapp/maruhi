@@ -276,7 +276,7 @@ async function deviceRowsOf(
         recipient: device,
         signer: owner,
       })),
-      recipientEncPubHex: device.encPubHex,
+      recipientEncPubDigestHex: device.encPubDigestHex,
     })),
   );
 }

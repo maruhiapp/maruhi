@@ -331,7 +331,7 @@ const rejectionErrors = {
     new DekWrapExistsError({
       epoch: rejection.epoch,
       recipientUserId: rejection.recipientUserId,
-      storedRecipientEncPubHex: rejection.storedRecipientEncPubHex,
+      storedRecipientEncPubDigestHex: rejection.storedRecipientEncPubDigestHex,
     }),
   "dek-wrap-not-found": (rejection) =>
     new DekWrapNotFoundError({

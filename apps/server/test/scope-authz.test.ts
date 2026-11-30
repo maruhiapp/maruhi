@@ -287,7 +287,7 @@ describe("scope authorization — writes (§12-3 rows 3-5)", () => {
             epoch: 1,
             recipientClass: "member",
             recipientUserId: OWNER,
-            recipientEncPubHex: vectorKeyOf(OWNER).enc_pub_hex,
+            recipientEncPubDigestHex: vectorKeyOf(OWNER).enc_pub_digest_hex,
           },
         ],
       }),

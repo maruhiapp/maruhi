@@ -6,7 +6,7 @@ import type {
   UserId,
 } from "@maruhi/core";
 import { chainMirrorEvents, indexProposals } from "@maruhi/core";
-import type { ChainEntry, ChainOperation, ProposableOperation } from "@maruhi/crypto";
+import type { ChainEntry, ChainOperation, ChainState, ProposableOperation } from "@maruhi/crypto";
 import { Effect } from "effect";
 
 import type { AuditRotationRead } from "../audit-store-rotation-read.ts";
@@ -149,7 +149,7 @@ export interface ChainAcceptStores {
     readonly write: {
       readonly deleteStaleMemberWraps: (
         recipientUserId: UserId,
-        keepEncPubHex: string,
+        keepEncPubDigestHex: string,
       ) => readonly StaleWrapRef[];
       readonly deleteHeadAttestation: (attesterUserId: UserId) => void;
       readonly deleteDeviceHeadAttestation: (
@@ -190,7 +190,7 @@ export function insertAcceptedEntrySync(
   stores.chainStore.insertSync(entry, applied.state.headHashHex, canonicalBytes);
   const rows = chainMirrorEvents(entry, nowMs, proposals, subject);
   stores.audit.appendManySync(rows);
-  applyAcceptanceSideEffectsSync(stores, entry, entry.seq, nowMs);
+  applyAcceptanceSideEffectsSync(stores, applied.state, entry, entry.seq, nowMs);
   if (entry.op !== "approve") {
     return null;
   }
@@ -198,7 +198,13 @@ export function insertAcceptedEntrySync(
   if (proposal === undefined || proposal.completedAtSeq !== entry.seq) {
     return null;
   }
-  applyAcceptanceSideEffectsSync(stores, proposal.entry.payload.inner, entry.seq, nowMs);
+  applyAcceptanceSideEffectsSync(
+    stores,
+    applied.state,
+    proposal.entry.payload.inner,
+    entry.seq,
+    nowMs,
+  );
   return { proposalSeq: proposal.entry.seq, inner: proposal.entry.payload.inner };
 }
 
@@ -213,14 +219,20 @@ export function insertAcceptedEntryPairSync(
 ): void {
   stores.chainStore.insertSync(first, second.prevHashHex, firstCanonicalBytes);
   stores.audit.appendManySync(chainMirrorEvents(first, nowMs, NO_PROPOSALS));
-  applyAcceptanceSideEffectsSync(stores, first, first.seq, nowMs);
+  applyAcceptanceSideEffectsSync(stores, applied.state, first, first.seq, nowMs);
   stores.chainStore.insertSync(second, applied.state.headHashHex, secondCanonicalBytes);
   stores.audit.appendManySync(chainMirrorEvents(second, nowMs, NO_PROPOSALS));
-  applyAcceptanceSideEffectsSync(stores, second, second.seq, nowMs);
+  applyAcceptanceSideEffectsSync(stores, applied.state, second, second.seq, nowMs);
+}
+
+function addedDeviceDigestOf(state: ChainState, userId: UserId, encPubHex: string): string {
+  const devices = state.members.get(userId)?.devices.values() ?? [];
+  return [...devices].find((device) => device.encPubHex === encPubHex)?.encPubDigestHex ?? "";
 }
 
 function applyAcceptanceSideEffectsSync(
   stores: ChainAcceptStores,
+  state: ChainState,
   operation: ChainOperation,
   seq: number,
   nowMs: number,
@@ -228,7 +240,7 @@ function applyAcceptanceSideEffectsSync(
   if (operation.op === "add_member") {
     const stale = stores.dataStore.write.deleteStaleMemberWraps(
       operation.payload.targetUserId,
-      operation.payload.encPubHex,
+      addedDeviceDigestOf(state, operation.payload.targetUserId, operation.payload.encPubHex),
     );
     if (stale.length > 0) {
       stores.audit.appendManySync(

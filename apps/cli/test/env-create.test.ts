@@ -13,6 +13,7 @@ import {
   createEnvironmentOp,
   distributedStatementHashOf,
   distributedVariablesDigestOf,
+  encPubDigestHexOf,
   type GeneratedIdentity,
   generateIdentity,
   genesisOp,
@@ -143,7 +144,7 @@ async function verifyAndUnwrapWrap(input: {
 }): Promise<Uint8Array> {
   const { wrap, projectId, signer, recipient } = input;
   expect(wrap.epoch).toBe(1);
-  expect(wrap.recipientEncPubHex).toBe(recipient.encPubHex);
+  expect(wrap.recipientEncPubDigestHex).toBe(recipient.encPubDigestHex);
   const signerKey = await importSigningPublicKey(hexBytes(signer.sigPubHex));
   if (!signerKey.ok) {
     throw new Error("sig key import failed");
@@ -155,7 +156,7 @@ async function verifyAndUnwrapWrap(input: {
       environmentId: testEnvironmentId("staging"),
       epoch: wrap.epoch,
       recipientUserId: testUserId(wrap.recipientUserId),
-      recipientEncPubHex: wrap.recipientEncPubHex,
+      recipientEncPubDigestHex: wrap.recipientEncPubDigestHex,
       encHex: wrap.encHex,
       ciphertextHex: wrap.ciphertextHex,
       signerUserId: signer.userId,
@@ -485,13 +486,15 @@ describe("maruhi env create", () => {
       deks: readonly {
         recipientClass?: string;
         recipientUserId: string;
-        recipientEncPubHex: string;
+        recipientEncPubDigestHex: string;
       }[];
     };
     expect(body.deks).toHaveLength(2);
     const serverWrap = body.deks.find((wrap) => wrap.recipientClass === "server");
     expect(serverWrap?.recipientUserId).toBe(grantEntry.payload.serverKeyFingerprintHex);
-    expect(serverWrap?.recipientEncPubHex).toBe(grantEntry.payload.serverEncPubHex);
+    expect(serverWrap?.recipientEncPubDigestHex).toBe(
+      await encPubDigestHexOf(grantEntry.payload.serverEncPubHex),
+    );
   });
 
   it("a grant_server with an empty scope targets no environment (creation can proceed without a server-destined wrap)", async () => {

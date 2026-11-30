@@ -301,7 +301,7 @@ export const makeWriteOps = (sql: SqlStorage): DataWriteOps => ({
   insertWrap: (environmentId, wrap, signer, nowMs) => {
     sql.exec(
       `INSERT INTO dek_wraps
-         (environment_id, epoch, recipient_class, recipient_user_id, suite, recipient_enc_pub_hex, enc_hex, ciphertext_hex,
+         (environment_id, epoch, recipient_class, recipient_user_id, suite, recipient_enc_pub_digest_hex, enc_hex, ciphertext_hex,
           signature_hex, signer_user_id, signer_key_fingerprint, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       environmentId,
@@ -309,7 +309,7 @@ export const makeWriteOps = (sql: SqlStorage): DataWriteOps => ({
       wrap.recipientClass,
       wrap.recipientUserId,
       wrap.suite,
-      wrap.recipientEncPubHex,
+      wrap.recipientEncPubDigestHex,
       wrap.encHex,
       wrap.ciphertextHex,
       wrap.signatureHex,
@@ -318,24 +318,24 @@ export const makeWriteOps = (sql: SqlStorage): DataWriteOps => ({
       nowMs,
     );
   },
-  deleteWrap: (environmentId, epoch, recipientUserId, recipientEncPubHex) => {
+  deleteWrap: (environmentId, epoch, recipientUserId, recipientEncPubDigestHex) => {
     sql.exec(
-      "DELETE FROM dek_wraps WHERE environment_id = ? AND epoch = ? AND recipient_user_id = ? AND recipient_enc_pub_hex = ?",
+      "DELETE FROM dek_wraps WHERE environment_id = ? AND epoch = ? AND recipient_user_id = ? AND recipient_enc_pub_digest_hex = ?",
       environmentId,
       epoch,
       recipientUserId,
-      recipientEncPubHex,
+      recipientEncPubDigestHex,
     );
   },
-  deleteStaleMemberWraps: (recipientUserId, keepEncPubHex) => {
+  deleteStaleMemberWraps: (recipientUserId, keepEncPubDigestHex) => {
     const stale = sql
       .exec(
         `SELECT environment_id, epoch FROM dek_wraps
          WHERE recipient_user_id = ? AND recipient_class = 'member'
-           AND recipient_enc_pub_hex != ?
+           AND recipient_enc_pub_digest_hex != ?
          ORDER BY environment_id, epoch`,
         recipientUserId,
-        keepEncPubHex,
+        keepEncPubDigestHex,
       )
       .toArray()
       .map((row) => ({
@@ -346,9 +346,9 @@ export const makeWriteOps = (sql: SqlStorage): DataWriteOps => ({
       sql.exec(
         `DELETE FROM dek_wraps
          WHERE recipient_user_id = ? AND recipient_class = 'member'
-           AND recipient_enc_pub_hex != ?`,
+           AND recipient_enc_pub_digest_hex != ?`,
         recipientUserId,
-        keepEncPubHex,
+        keepEncPubDigestHex,
       );
     }
     return stale;

@@ -84,7 +84,7 @@ const PROJECT_DO_DDL = [
      epoch INTEGER NOT NULL,
      recipient_user_id TEXT NOT NULL,
      suite TEXT NOT NULL,
-     recipient_enc_pub_hex TEXT NOT NULL,
+     recipient_enc_pub_digest_hex TEXT NOT NULL,
      enc_hex TEXT NOT NULL,
      ciphertext_hex TEXT NOT NULL,
      signature_hex TEXT NOT NULL,
@@ -92,7 +92,7 @@ const PROJECT_DO_DDL = [
      signer_key_fingerprint TEXT NOT NULL,
      created_at INTEGER NOT NULL,
      recipient_class TEXT NOT NULL DEFAULT 'member',
-     PRIMARY KEY (environment_id, epoch, recipient_user_id, recipient_enc_pub_hex)
+     PRIMARY KEY (environment_id, epoch, recipient_user_id, recipient_enc_pub_digest_hex)
    )`,
   `CREATE INDEX dw_recipient ON dek_wraps (recipient_user_id, recipient_class)`,
   `CREATE TABLE audit_events (
@@ -245,7 +245,7 @@ export interface ProjectDoMigrationPlan {
   readonly steps: readonly ProjectDoMigration[];
 }
 
-const PROJECT_DO_BASE_VERSION = 9;
+const PROJECT_DO_BASE_VERSION = 10;
 
 const PROJECT_DO_BASE_TABLES: readonly string[] = [
   "chain_entries",

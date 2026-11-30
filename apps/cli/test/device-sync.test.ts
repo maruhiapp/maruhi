@@ -67,8 +67,8 @@ describe("first-sync device registration (device-sync — K4-3 / K4-4 / K4-9)", 
         roleCap: "owner",
         scopeKind: "all",
       });
-      expect(state.registered[0]?.deks.map((wrap) => wrap["recipientEncPubHex"])).toEqual([
-        device.encPubHex,
+      expect(state.registered[0]?.deks.map((wrap) => wrap["recipientEncPubDigestHex"])).toEqual([
+        device.encPubDigestHex,
       ]);
       expect(env.errors.join("\n")).toContain(
         `registered your device ${device.fingerprintHex} (${source}`,

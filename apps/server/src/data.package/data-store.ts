@@ -119,7 +119,7 @@ export interface ResourceCounts {
 
 interface StoredWrapRecipient {
   readonly recipientClass: string;
-  readonly recipientEncPubHex: string;
+  readonly recipientEncPubDigestHex: string;
 }
 
 export interface DataWriteOps {
@@ -186,11 +186,11 @@ export interface DataWriteOps {
     environmentId: EnvironmentId,
     epoch: number,
     recipientUserId: UserId | KeyFingerprintHex,
-    recipientEncPubHex: string,
+    recipientEncPubDigestHex: string,
   ) => void;
   readonly deleteStaleMemberWraps: (
     recipientUserId: UserId | KeyFingerprintHex,
-    keepEncPubHex: string,
+    keepEncPubDigestHex: string,
   ) => readonly StaleWrapRef[];
   readonly upsertHeadAttestation: (attestation: StoredHeadAttestation, nowMs: number) => void;
   readonly deleteHeadAttestation: (attesterUserId: UserId) => void;
@@ -324,13 +324,13 @@ export interface DataStoreShape {
     epoch: number,
     recipientUserId: UserId | KeyFingerprintHex,
   ) => Effect.Effect<
-    readonly { readonly recipientClass: string; readonly recipientEncPubHex: string }[]
+    readonly { readonly recipientClass: string; readonly recipientEncPubDigestHex: string }[]
   >;
   readonly wrapStoredRecipient: (
     environmentId: EnvironmentId,
     epoch: number,
     recipientUserId: UserId | KeyFingerprintHex,
-    recipientEncPubHex: string,
+    recipientEncPubDigestHex: string,
   ) => Effect.Effect<StoredWrapRecipient | null>;
   readonly listWrapsForRecipient: (
     environmentId: EnvironmentId,

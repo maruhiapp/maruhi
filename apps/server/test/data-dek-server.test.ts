@@ -10,6 +10,7 @@ import {
 } from "@maruhi/crypto";
 import { testKeyFingerprintHex, testUserId } from "@maruhi/crypto/test-support";
 import {
+  encPubDigestHexOf,
   hexBytes,
   signEntryAt,
   testDekCommitmentHex,
@@ -275,13 +276,19 @@ describe("recipient class server (AUTH_SPEC §12-6 / CRYPTO_SPEC §9)", () => {
     expect(response.status).toBe(200);
     const slots = await queryProjectDo(
       projectId,
-      "SELECT recipient_class, recipient_enc_pub_hex FROM dek_wraps WHERE environment_id = ? AND epoch = 2 AND recipient_user_id = ? ORDER BY recipient_class",
+      "SELECT recipient_class, recipient_enc_pub_digest_hex FROM dek_wraps WHERE environment_id = ? AND epoch = 2 AND recipient_user_id = ? ORDER BY recipient_class",
       ENV,
       fpHex,
     );
     expect(slots).toEqual([
-      { recipient_class: "member", recipient_enc_pub_hex: sockEncPubHex },
-      { recipient_class: "server", recipient_enc_pub_hex: SERVER_ENC_PUB_HEX },
+      {
+        recipient_class: "member",
+        recipient_enc_pub_digest_hex: await encPubDigestHexOf(sockEncPubHex),
+      },
+      {
+        recipient_class: "server",
+        recipient_enc_pub_digest_hex: await encPubDigestHexOf(SERVER_ENC_PUB_HEX),
+      },
     ]);
 
     await appendOperation(fixture, OWNER, {
@@ -333,7 +340,7 @@ describe("recipient class server (AUTH_SPEC §12-6 / CRYPTO_SPEC §9)", () => {
           epoch: 1,
           recipientClass: "server",
           recipientUserId: fpHex,
-          recipientEncPubHex: SERVER_ENC_PUB_HEX,
+          recipientEncPubDigestHex: await encPubDigestHexOf(SERVER_ENC_PUB_HEX),
         },
       ],
     });
@@ -376,7 +383,7 @@ describe("recipient class server (AUTH_SPEC §12-6 / CRYPTO_SPEC §9)", () => {
           epoch: 1,
           recipientClass: "server",
           recipientUserId: OWNER,
-          recipientEncPubHex: vectorKeyOf(OWNER).enc_pub_hex,
+          recipientEncPubDigestHex: vectorKeyOf(OWNER).enc_pub_digest_hex,
         },
       ],
     });
@@ -393,7 +400,7 @@ describe("recipient class server (AUTH_SPEC §12-6 / CRYPTO_SPEC §9)", () => {
           epoch: 1,
           recipientClass: "member",
           recipientUserId: fpHex,
-          recipientEncPubHex: SERVER_ENC_PUB_HEX,
+          recipientEncPubDigestHex: await encPubDigestHexOf(SERVER_ENC_PUB_HEX),
         },
       ],
     });
@@ -420,13 +427,13 @@ describe("recipient class server (AUTH_SPEC §12-6 / CRYPTO_SPEC §9)", () => {
           epoch: 1,
           recipientClass: "member",
           recipientUserId: OWNER,
-          recipientEncPubHex: vectorKeyOf(OWNER).enc_pub_hex,
+          recipientEncPubDigestHex: vectorKeyOf(OWNER).enc_pub_digest_hex,
         },
         {
           epoch: 1,
           recipientClass: "server",
           recipientUserId: OWNER,
-          recipientEncPubHex: vectorKeyOf(OWNER).enc_pub_hex,
+          recipientEncPubDigestHex: vectorKeyOf(OWNER).enc_pub_digest_hex,
         },
       ],
     });
@@ -452,6 +459,7 @@ const memberOf = (userId: string, encByte: string, sigByte: string) =>
           {
             keyFingerprintHex: testKeyFingerprintHex(`${encByte}${sigByte}`.repeat(8)),
             encPubHex: encByte.repeat(32),
+            encPubDigestHex: encByte.repeat(32),
             sigPubHex: sigByte.repeat(32),
             roleCap: "owner" as const,
             scope: { kind: "all" as const },
@@ -467,6 +475,7 @@ const grantOf = (fingerprintHex: string, scope: readonly string[], serverEncPubH
     {
       serverKeyFingerprintHex: testKeyFingerprintHex(fingerprintHex),
       serverEncPubHex,
+      serverEncPubDigestHex: serverEncPubHex.slice(0, 64),
       grantSeq: 1,
       scopeEnvironmentIds: scope.map(testEnvironmentId),
       leasePolicy: [],

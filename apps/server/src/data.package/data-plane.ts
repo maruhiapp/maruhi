@@ -23,7 +23,7 @@ export type DekRecipientPosition =
 export type DekWrapInput = DekRecipientPosition & {
   readonly suite: WireSuite;
   readonly epoch: number;
-  readonly recipientEncPubHex: string;
+  readonly recipientEncPubDigestHex: string;
   readonly encHex: string;
   readonly ciphertextHex: string;
   readonly signatureHex: string;
@@ -31,7 +31,7 @@ export type DekWrapInput = DekRecipientPosition & {
 
 export type DekWrapRefInput = DekRecipientPosition & {
   readonly epoch: number;
-  readonly recipientEncPubHex: string;
+  readonly recipientEncPubDigestHex: string;
 };
 
 export type WireMetaStatement = Omit<
@@ -129,7 +129,7 @@ export interface PulledVariableValue {
 export interface RecipientDekValue {
   readonly suite: WireSuite;
   readonly epoch: number;
-  readonly recipientEncPubHex: string;
+  readonly recipientEncPubDigestHex: string;
   readonly encHex: string;
   readonly ciphertextHex: string;
   readonly signatureHex: string;

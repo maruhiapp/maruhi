@@ -1,6 +1,7 @@
 import {
   cryptoEffect,
   cryptoPromise,
+  encPubDigestHex,
   type KeyFingerprintHex,
   type UserId,
   userKeyFingerprintHex,
@@ -63,6 +64,7 @@ export interface MasterKeys {
   readonly encKeyPair: EncryptionKeyPair;
   readonly sigKeyPair: SigningKeyPair;
   readonly fingerprintHex: KeyFingerprintHex;
+  readonly encPubDigestHex: string;
 }
 
 export function isLoopbackHostname(hostname: string): boolean {
@@ -534,10 +536,19 @@ export const importMasterKeys = Effect.fn("session.importMasterKeys")(function* 
   const fingerprintHex = yield* userKeyFingerprintHex(encPub, sigPub).pipe(
     Effect.mapError(() => new MasterKeyCorrupt()),
   );
+  const encDigestHex = yield* encPubDigestHex(encPub).pipe(
+    Effect.mapError(() => new MasterKeyCorrupt()),
+  );
   const loaded: MasterKeyRecord = {
     ...record,
     encPubHex: encodeHex(encPub),
     sigPubHex: encodeHex(sigPub),
   };
-  return { record: loaded, encKeyPair, sigKeyPair, fingerprintHex } satisfies MasterKeys;
+  return {
+    record: loaded,
+    encKeyPair,
+    sigKeyPair,
+    fingerprintHex,
+    encPubDigestHex: encDigestHex,
+  } satisfies MasterKeys;
 });

@@ -83,7 +83,12 @@ describe("receiving-side scope rules (CRYPTO_SPEC §6.3 — K4-F)", () => {
           client,
           verified: view,
           environmentId: testEnvironmentId("env-prod"),
-          recipient: { userId: dev.userId, encPubHex: dev.encPubHex, encKeyPair: dev.encKeyPair },
+          recipient: {
+            userId: dev.userId,
+            encPubHex: dev.encPubHex,
+            encPubDigestHex: dev.encPubDigestHex,
+            encKeyPair: dev.encKeyPair,
+          },
         }),
       ),
     );

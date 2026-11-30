@@ -94,7 +94,7 @@ async function rowFor(device: GeneratedIdentity, epoch: number): Promise<WireRec
 
 interface Posted {
   readonly recipientUserId: string;
-  readonly recipientEncPubHex: string;
+  readonly recipientEncPubDigestHex: string;
   readonly epoch: number;
   readonly encHex: string;
   readonly ciphertextHex: string;
@@ -166,8 +166,8 @@ describe("maruhi pull fills in the missing epochs of your other devices (DK K11)
       rows: [await rowFor(owner, 1), await rowFor(owner, 2), await rowFor(sibling, 2)],
     });
     expect(await runCli(["pull"], env.layer)).toBe(0);
-    expect(posted.map((wrap) => [wrap.recipientEncPubHex, wrap.epoch])).toEqual([
-      [sibling.encPubHex, 1],
+    expect(posted.map((wrap) => [wrap.recipientEncPubDigestHex, wrap.epoch])).toEqual([
+      [sibling.encPubDigestHex, 1],
     ]);
     const [wrap] = posted;
     if (wrap === undefined) throw new Error("no wrap");
@@ -195,7 +195,7 @@ describe("maruhi pull fills in the missing epochs of your other devices (DK K11)
         environmentId: testEnvironmentId(ENV_ID),
         epoch: 1,
         recipientUserId: owner.userId,
-        recipientEncPubHex: sibling.encPubHex,
+        recipientEncPubDigestHex: sibling.encPubDigestHex,
         encHex: wrap.encHex,
         ciphertextHex: wrap.ciphertextHex,
         signerUserId: owner.userId,

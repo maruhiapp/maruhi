@@ -12,12 +12,13 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { wrapAndSignFor } from "../src/dek-wrap.ts";
 
-function serverRecipient(serverEncPubHex: string) {
+function serverRecipient(serverEncPubHex: string, serverEncPubDigestHex = "00".repeat(32)) {
   return {
     kind: "server" as const,
     grant: {
       serverKeyFingerprintHex: testKeyFingerprintHex("ab".repeat(16)),
       serverEncPubHex,
+      serverEncPubDigestHex,
       grantSeq: 1,
       scopeEnvironmentIds: [testEnvironmentId("prod")],
       leasePolicy: [],
@@ -70,7 +71,7 @@ describe("wrapAndSignFor", () => {
       environmentId: testEnvironmentId("prod"),
       epoch: 1,
       dek: Redacted.make(dek, { label: "dek" }),
-      recipient: serverRecipient(server.encPubHex),
+      recipient: serverRecipient(server.encPubHex, server.encPubDigestHex),
       signerUserId: signer.userId,
       signingKeyPair: signer.sigKeyPair,
     });
@@ -83,7 +84,7 @@ describe("wrapAndSignFor", () => {
       epoch: 1,
       recipientClass: "server",
       recipientUserId: "ab".repeat(16),
-      recipientEncPubHex: server.encPubHex,
+      recipientEncPubDigestHex: server.encPubDigestHex,
     });
     unwrapResult(
       await verifyDekWrapSignature({
@@ -93,7 +94,7 @@ describe("wrapAndSignFor", () => {
           environmentId: testEnvironmentId("prod"),
           epoch: 1,
           recipientUserId: testUserId("ab".repeat(16)),
-          recipientEncPubHex: server.encPubHex,
+          recipientEncPubDigestHex: server.encPubDigestHex,
           encHex: built.wrap.encHex,
           ciphertextHex: built.wrap.ciphertextHex,
           signerUserId: signer.userId,

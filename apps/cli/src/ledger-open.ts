@@ -33,13 +33,7 @@ export const openLedgerReserve = Effect.fn("ledger-open.openLedgerReserve")(func
       ? yield* openReserveWithPasskey({ session: input.session, client: input.client })
       : yield* unwrapRecoveryBlobWithCode({ session: input.session, client: input.client });
   const keys = yield* mapUnloadableRecoveryBlob(importMasterKeys(record));
-  return {
-    reserve: true,
-    record: keys.record,
-    encKeyPair: keys.encKeyPair,
-    sigKeyPair: keys.sigKeyPair,
-    fingerprintHex: keys.fingerprintHex,
-  } satisfies ReserveKeys;
+  return { ...keys, reserve: true } satisfies ReserveKeys;
 });
 
 export const openLedgerReserveForChange = Effect.fn("ledger-open.openLedgerReserveForChange")(

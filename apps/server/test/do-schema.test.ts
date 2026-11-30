@@ -44,7 +44,7 @@ function userTableNames(sql: SqlStorage): Set<string> {
 }
 
 describe("project DO schema migrations", () => {
-  it("applies the base to an empty DB and records version 9", async () => {
+  it("applies the base to an empty DB and records version 10", async () => {
     await withStorage((storage) => {
       const sql = storage.sql;
       dropAllUserTables(sql);
@@ -52,7 +52,7 @@ describe("project DO schema migrations", () => {
 
       ensureProjectDoTables(storage);
 
-      expect(PROJECT_DO_LATEST_SCHEMA_VERSION).toBe(9);
+      expect(PROJECT_DO_LATEST_SCHEMA_VERSION).toBe(10);
       expect(readProjectDoSchemaVersion(sql)).toBe(PROJECT_DO_LATEST_SCHEMA_VERSION);
       const tables = userTableNames(sql);
       for (const table of PROJECT_DO_TABLES) {
@@ -225,7 +225,7 @@ describe("project DO schema migrations", () => {
       const insertWrap = (userId: string, epoch: number, encPub: string, recipientClass: string) =>
         sql.exec(
           `INSERT INTO dek_wraps
-             (environment_id, epoch, recipient_user_id, suite, recipient_enc_pub_hex, enc_hex,
+             (environment_id, epoch, recipient_user_id, suite, recipient_enc_pub_digest_hex, enc_hex,
               ciphertext_hex, signature_hex, signer_user_id, signer_key_fingerprint, created_at,
               recipient_class)
            VALUES ('env-dw', ?, ?, 's', ?, 'e', 'c', 'sig', 'signer', 'fp', 1, ?)`,

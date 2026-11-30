@@ -12,7 +12,7 @@ import { toCliError } from "./failure.ts";
 
 export type RegisterOutcome =
   | { readonly kind: "ok" }
-  | { readonly kind: "exists"; readonly storedRecipientEncPubHex: string };
+  | { readonly kind: "exists"; readonly storedRecipientEncPubDigestHex: string };
 
 type SlotConflictResolution = "already-registered" | "repaired";
 
@@ -65,7 +65,7 @@ export const backfillEnvironmentFor = Effect.fn("backfill.backfillEnvironmentFor
     readonly signingKeyPair: SigningKeyPair;
     readonly onSlotConflict?: (
       wrap: WrappedDek,
-      storedRecipientEncPubHex: string,
+      storedRecipientEncPubDigestHex: string,
     ) => Effect.Effect<SlotConflictResolution, CliError>;
     readonly epochs?: readonly number[];
     readonly cached?: ReadonlyMap<number, Redacted.Redacted<Uint8Array>>;
@@ -127,7 +127,7 @@ export const backfillEnvironmentFor = Effect.fn("backfill.backfillEnvironmentFor
       const resolution =
         input.onSlotConflict === undefined
           ? ("already-registered" as const)
-          : yield* input.onSlotConflict(wrap, single.storedRecipientEncPubHex);
+          : yield* input.onSlotConflict(wrap, single.storedRecipientEncPubDigestHex);
       if (resolution === "repaired") {
         repaired += 1;
       } else {
@@ -158,7 +158,7 @@ export function registerWraps(
         (error) =>
           Effect.succeed<RegisterOutcome>({
             kind: "exists",
-            storedRecipientEncPubHex: error.storedRecipientEncPubHex,
+            storedRecipientEncPubDigestHex: error.storedRecipientEncPubDigestHex,
           }),
         (error) => Effect.fail(toCliError(error)),
       ),

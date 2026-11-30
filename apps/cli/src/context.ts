@@ -545,6 +545,7 @@ const openProjectWith = Effect.fn("context.openProjectWith")(function* (
   const recipient: DekRecipient = {
     userId: context.session.userId,
     encPubHex: masterKeys.record.encPubHex,
+    encPubDigestHex: masterKeys.encPubDigestHex,
     encKeyPair: masterKeys.encKeyPair,
   };
   const opened: ProjectContext = { ...base, masterKeys, recipient };

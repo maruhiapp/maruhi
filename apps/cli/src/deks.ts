@@ -24,6 +24,7 @@ import { deletedEnvironmentMessage, describeScope, outOfScopeMessage } from "./s
 export interface DekRecipient {
   readonly userId: UserId;
   readonly encPubHex: string;
+  readonly encPubDigestHex: string;
   readonly encKeyPair: EncryptionKeyPair;
 }
 
@@ -63,7 +64,7 @@ function verifyAndUnwrapOne(input: {
           environmentId,
           epoch: wrap.epoch,
           recipientUserId: recipient.userId,
-          recipientEncPubHex: recipient.encPubHex,
+          recipientEncPubDigestHex: recipient.encPubDigestHex,
           encHex: wrap.encHex,
           ciphertextHex: wrap.ciphertextHex,
           signerUserId: wrap.signerUserId,
@@ -166,7 +167,9 @@ const verifyAndUnwrapDeks = Effect.fn("deks.verifyAndUnwrapDeks")(function* (inp
   const environment = yield* requireChainEnvironment(input.verified, input.environmentId);
   const chainEpoch = environment.currentEpoch;
   const byEpoch = new Map<number, Redacted.Redacted<Uint8Array>>();
-  const mine = input.deks.filter((wrap) => wrap.recipientEncPubHex === input.recipient.encPubHex);
+  const mine = input.deks.filter(
+    (wrap) => wrap.recipientEncPubDigestHex === input.recipient.encPubDigestHex,
+  );
   for (const wrap of mine) {
     if (wrap.suite !== SUITE_ID) {
       return yield* Effect.fail(cliError(`The DEK wrap uses an unknown suite (${wrap.suite})`));

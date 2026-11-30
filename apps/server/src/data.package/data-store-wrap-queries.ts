@@ -37,7 +37,7 @@ export const makeWrapQueries = (sql: SqlStorage) => ({
     Effect.sync(() =>
       sql
         .exec(
-          "SELECT recipient_class, recipient_enc_pub_hex FROM dek_wraps WHERE environment_id = ? AND epoch = ? AND recipient_user_id = ? ORDER BY recipient_enc_pub_hex",
+          "SELECT recipient_class, recipient_enc_pub_digest_hex FROM dek_wraps WHERE environment_id = ? AND epoch = ? AND recipient_user_id = ? ORDER BY recipient_enc_pub_digest_hex",
           environmentId,
           epoch,
           recipientUserId,
@@ -45,30 +45,30 @@ export const makeWrapQueries = (sql: SqlStorage) => ({
         .toArray()
         .map((row) => ({
           recipientClass: stringColumn(row, "recipient_class"),
-          recipientEncPubHex: stringColumn(row, "recipient_enc_pub_hex"),
+          recipientEncPubDigestHex: stringColumn(row, "recipient_enc_pub_digest_hex"),
         })),
     ),
   wrapStoredRecipient: (
     environmentId: EnvironmentId,
     epoch: number,
     recipientUserId: UserId | KeyFingerprintHex,
-    recipientEncPubHex: string,
+    recipientEncPubDigestHex: string,
   ) =>
     Effect.sync(() => {
       const row = sql
         .exec(
-          "SELECT recipient_class, recipient_enc_pub_hex FROM dek_wraps WHERE environment_id = ? AND epoch = ? AND recipient_user_id = ? AND recipient_enc_pub_hex = ? LIMIT 1",
+          "SELECT recipient_class, recipient_enc_pub_digest_hex FROM dek_wraps WHERE environment_id = ? AND epoch = ? AND recipient_user_id = ? AND recipient_enc_pub_digest_hex = ? LIMIT 1",
           environmentId,
           epoch,
           recipientUserId,
-          recipientEncPubHex,
+          recipientEncPubDigestHex,
         )
         .toArray()[0];
       return row === undefined
         ? null
         : {
             recipientClass: stringColumn(row, "recipient_class"),
-            recipientEncPubHex: stringColumn(row, "recipient_enc_pub_hex"),
+            recipientEncPubDigestHex: stringColumn(row, "recipient_enc_pub_digest_hex"),
           };
     }),
   listWrapsForRecipient: (
@@ -81,10 +81,10 @@ export const makeWrapQueries = (sql: SqlStorage) => ({
         recipientClass: "member",
         recipientUserId,
         extraColumns:
-          "recipient_enc_pub_hex, signature_hex, signer_user_id, signer_key_fingerprint",
+          "recipient_enc_pub_digest_hex, signature_hex, signer_user_id, signer_key_fingerprint",
       }).map((row) => ({
         ...wrapBodyOf(row),
-        recipientEncPubHex: stringColumn(row, "recipient_enc_pub_hex"),
+        recipientEncPubDigestHex: stringColumn(row, "recipient_enc_pub_digest_hex"),
         signatureHex: stringColumn(row, "signature_hex"),
         signerUserId: userIdColumn(row, "signer_user_id"),
         signerKeyFingerprintHex: keyFingerprintColumn(row, "signer_key_fingerprint"),

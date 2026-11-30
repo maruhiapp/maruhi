@@ -127,7 +127,7 @@ export type DataRejection =
       readonly kind: "dek-wrap-exists";
       readonly epoch: number;
       readonly recipientUserId: UserId | KeyFingerprintHex;
-      readonly storedRecipientEncPubHex: string;
+      readonly storedRecipientEncPubDigestHex: string;
     }
   | {
       readonly kind: "dek-wrap-not-found";

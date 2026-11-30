@@ -78,9 +78,9 @@ export function encPubDigestIndex(
   encPubHexes: Iterable<string>,
 ): Effect.Effect<EncPubDigestIndex, WrappedCryptoError> {
   return Effect.forEach(new Set(encPubHexes), (encPubHex) =>
-    cryptoEffect(() =>
-      computeEncPublicKeyDigest(decodeHex(encPubHex) ?? new Uint8Array(0)),
-    ).pipe(Effect.map((digest) => [encPubHex, encodeHex(digest)] as const)),
+    cryptoEffect(() => computeEncPublicKeyDigest(decodeHex(encPubHex) ?? new Uint8Array(0))).pipe(
+      Effect.map((digest) => [encPubHex, encodeHex(digest)] as const),
+    ),
   ).pipe(Effect.map((entries) => new Map(entries)));
 }
 

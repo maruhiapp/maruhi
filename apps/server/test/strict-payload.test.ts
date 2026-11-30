@@ -373,7 +373,7 @@ describe("DEK wrap registration (§12-6)", () => {
       epoch: 1,
       recipientClass: "member",
       recipientUserId: OWNER,
-      recipientEncPubHex: "ab".repeat(1216),
+      recipientEncPubDigestHex: "ab".repeat(32),
       encHex: "cd".repeat(1120),
       ciphertextHex: "ef".repeat(48),
       signatureHex: "00".repeat(64),

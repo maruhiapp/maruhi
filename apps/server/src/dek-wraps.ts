@@ -32,17 +32,17 @@ export function wrapRefKey(ref: {
   readonly epoch: number;
   readonly recipientClass: DekRecipientClass;
   readonly recipientUserId: UserId | KeyFingerprintHex;
-  readonly recipientEncPubHex: string;
+  readonly recipientEncPubDigestHex: string;
 }): string {
-  return `${ref.epoch}:${ref.recipientClass}:${ref.recipientUserId}:${ref.recipientEncPubHex}`;
+  return `${ref.epoch}:${ref.recipientClass}:${ref.recipientUserId}:${ref.recipientEncPubDigestHex}`;
 }
 
 function wrapStorageKey(ref: {
   readonly epoch: number;
   readonly recipientUserId: UserId | KeyFingerprintHex;
-  readonly recipientEncPubHex: string;
+  readonly recipientEncPubDigestHex: string;
 }): string {
-  return `${ref.epoch}:${ref.recipientUserId}:${ref.recipientEncPubHex}`;
+  return `${ref.epoch}:${ref.recipientUserId}:${ref.recipientEncPubDigestHex}`;
 }
 
 export function expectedWrapRecipientCount(
@@ -72,7 +72,7 @@ function checkServerRecipient(
   if (grant === undefined) {
     return { kind: "dek-wrap-rejected", reason: "recipient-not-granted" };
   }
-  if (grant.serverEncPubHex !== wrap.recipientEncPubHex) {
+  if (grant.serverEncPubDigestHex !== wrap.recipientEncPubDigestHex) {
     return { kind: "dek-wrap-rejected", reason: "recipient-key-mismatch" };
   }
   if (!grant.scopeEnvironmentIds.includes(environmentId)) {
@@ -91,7 +91,7 @@ function checkMemberRecipient(
     return { kind: "dek-wrap-rejected", reason: "recipient-not-member" };
   }
   const device = [...member.devices.values()].find(
-    (candidate) => candidate.encPubHex === wrap.recipientEncPubHex,
+    (candidate) => candidate.encPubDigestHex === wrap.recipientEncPubDigestHex,
   );
   if (device === undefined) {
     return { kind: "dek-wrap-rejected", reason: "recipient-key-mismatch" };
@@ -116,12 +116,12 @@ export function allRecipientsAreOwnDevices(
   caller: ChainMember,
   wraps: readonly DekWrapInput[],
 ): boolean {
-  const ownKeys = new Set([...caller.devices.values()].map((device) => device.encPubHex));
+  const ownKeys = new Set([...caller.devices.values()].map((device) => device.encPubDigestHex));
   return wraps.every(
     (wrap) =>
       wrap.recipientClass === "member" &&
       wrap.recipientUserId === caller.userId &&
-      ownKeys.has(wrap.recipientEncPubHex),
+      ownKeys.has(wrap.recipientEncPubDigestHex),
   );
 }
 
@@ -182,7 +182,7 @@ const verifyOneWrapSignature = (
         environmentId,
         epoch: wrap.epoch,
         recipientUserId: wrap.recipientUserId,
-        recipientEncPubHex: wrap.recipientEncPubHex,
+        recipientEncPubDigestHex: wrap.recipientEncPubDigestHex,
         encHex: wrap.encHex,
         ciphertextHex: wrap.ciphertextHex,
         signerUserId: signer.userId,
@@ -248,14 +248,14 @@ const checkWrapSets = Effect.fn("dek-wraps.checkWrapSets")(function* (
         environmentId,
         epoch,
         wrap.recipientUserId,
-        wrap.recipientEncPubHex,
+        wrap.recipientEncPubDigestHex,
       );
       if (stored !== null) {
         return yield* rejectData({
           kind: "dek-wrap-exists",
           epoch,
           recipientUserId: wrap.recipientUserId,
-          storedRecipientEncPubHex: stored.recipientEncPubHex,
+          storedRecipientEncPubDigestHex: stored.recipientEncPubDigestHex,
         });
       }
     }

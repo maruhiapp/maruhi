@@ -235,9 +235,9 @@ function backfillMemberDevice(input: {
     recipientLabel: "new-member-addressed",
     signerUserId: input.signerUserId,
     signingKeyPair: input.signingKeyPair,
-    onSlotConflict: (wrap, storedRecipientEncPubHex) =>
+    onSlotConflict: (wrap, storedRecipientEncPubDigestHex) =>
       Effect.gen(function* () {
-        if (storedRecipientEncPubHex === targetDevice.encPubHex) {
+        if (storedRecipientEncPubDigestHex === targetDevice.encPubDigestHex) {
           return "already-registered" as const;
         }
         yield* input.client.deks
@@ -249,7 +249,7 @@ function backfillMemberDevice(input: {
                   epoch: wrap.epoch,
                   recipientClass: "member",
                   recipientUserId: input.target.userId,
-                  recipientEncPubHex: storedRecipientEncPubHex,
+                  recipientEncPubDigestHex: storedRecipientEncPubDigestHex,
                 },
               ],
             },

@@ -278,7 +278,7 @@ export function makeServer(options: ServerOptions): ServerState {
       deks.push({
         suite: wrap.suite,
         epoch: wrap.epoch,
-        recipientEncPubHex: wrap.recipientEncPubHex,
+        recipientEncPubDigestHex: wrap.recipientEncPubDigestHex,
         encHex: wrap.encHex,
         ciphertextHex: wrap.ciphertextHex,
         signatureHex: wrap.signatureHex,
@@ -465,7 +465,7 @@ export async function verifyAndUnwrap(input: {
       environmentId: testEnvironmentId(ENV_ID),
       epoch: wrap.epoch,
       recipientUserId: testUserId(wrap.recipientUserId),
-      recipientEncPubHex: wrap.recipientEncPubHex,
+      recipientEncPubDigestHex: wrap.recipientEncPubDigestHex,
       encHex: wrap.encHex,
       ciphertextHex: wrap.ciphertextHex,
       signerUserId: testUserId(signer.userId),

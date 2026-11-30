@@ -13,6 +13,7 @@ import {
   buildChain,
   createEnvironmentOp,
   distributedWrap,
+  encPubDigestHexOf,
   type GeneratedIdentity,
   generateIdentity,
   genesisOp,
@@ -36,6 +37,7 @@ let dek2: Uint8Array;
 
 const SERVER_ENC_PUB_HEX = "5a".repeat(1216);
 let serverFpHex: KeyFingerprintHex;
+let serverEncPubDigestHex: string;
 let serverFpWords: readonly string[];
 
 const servers: MockServer[] = [];
@@ -48,6 +50,7 @@ beforeAll(async () => {
   const fp = await computeServerKeyFingerprint(Uint8Array.from({ length: 1216 }, () => 0x5a));
   if (!fp.ok) throw new Error("server fingerprint failed");
   serverFpHex = testKeyFingerprintHex(encodeHex(fp.value));
+  serverEncPubDigestHex = await encPubDigestHexOf(SERVER_ENC_PUB_HEX);
   const words = await fingerprintToWords(fp.value);
   if (!words.ok) throw new Error("server fingerprint words failed");
   serverFpWords = words.value;
@@ -177,13 +180,15 @@ describe("maruhi server grant", () => {
     const wraps = state.registerBodies[0]?.deks as readonly {
       recipientClass?: string;
       recipientUserId: string;
-      recipientEncPubHex: string;
+      recipientEncPubDigestHex: string;
       epoch: number;
     }[];
     expect(wraps.map((wrap) => wrap.epoch)).toEqual([1, 2]);
     expect(wraps.every((wrap) => wrap.recipientClass === "server")).toBe(true);
     expect(wraps.every((wrap) => wrap.recipientUserId === serverFpHex)).toBe(true);
-    expect(wraps.every((wrap) => wrap.recipientEncPubHex === SERVER_ENC_PUB_HEX)).toBe(true);
+    expect(wraps.every((wrap) => wrap.recipientEncPubDigestHex === serverEncPubDigestHex)).toBe(
+      true,
+    );
 
     const logs = env.logs.join("\n");
     expect(logs).toContain("Backfill: 2 newly registered, 0 already registered");
@@ -222,7 +227,7 @@ describe("maruhi server grant", () => {
             _tag: "DekWrapExists",
             epoch: 1,
             recipientUserId: serverFpHex,
-            storedRecipientEncPubHex: SERVER_ENC_PUB_HEX,
+            storedRecipientEncPubDigestHex: serverEncPubDigestHex,
           },
         };
       }

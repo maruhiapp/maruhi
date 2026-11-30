@@ -13,6 +13,7 @@ import type { DataActor, DataRejectedError } from "../data.package/index.ts";
 import { rejectData, requireMemberState, roleAtLeast } from "../data.package/index.ts";
 import type { ChainStore, StateCache } from "../do/chain-store.ts";
 import { verifyStagedAuditHeads } from "../do/do-mirror-audit-verify.ts";
+import { verifyStagedWraps } from "../do/do-mirror-chain-verify.ts";
 import { commitMirrorReplica, type MirrorCommit } from "../do/do-mirror-commit.ts";
 import {
   discardMirrorStaging,
@@ -225,6 +226,7 @@ export const mirrorPageProgram = Effect.fn("programs-mirror.mirrorPageProgram")(
       refuse(refusal),
     );
   yield* verifyStagedChain(sql).pipe(Effect.catchTag("MirrorPageRefused", discardAndRefuse));
+  yield* verifyStagedWraps(sql).pipe(Effect.catchTag("MirrorPageRefused", discardAndRefuse));
   yield* verifyStagedAuditHeads(sql, state).pipe(
     Effect.catchTag("MirrorPageRefused", discardAndRefuse),
   );
