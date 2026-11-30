@@ -741,7 +741,7 @@ CREATE INDEX ae_event  ON audit_events (event, seq);
   payload, not only on the actor columns. 2026-10-07)
 - **Audit-head cumulative hash (2026-08-18 session 27 drafting. The input of CRYPTO_SPEC §6.2 `checkpoint`)**: the project DO
   maintains a cumulative hash on each audit-row append — `h_n =
-  lower_hex(SHA-256(LP("maruhi/v1/audit-head", h_{n-1}, seq, row_digest)))`
+  lower_hex(SHA-256(LP("maruhi/v2/audit-head", h_{n-1}, seq, row_digest)))`
   (`h_0` = the empty string. LP is CRYPTO_SPEC §2.1). `row_digest` is the
   SHA-256 of the row's columns LP-encoded in fixed order (seq, row_id,
   server_ts, client_ts, event, actor_type, actor_user_id,
