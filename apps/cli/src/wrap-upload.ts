@@ -14,10 +14,12 @@ const STAGED_BYTES_RETRY_MAX = Duration.minutes(1);
 
 const OPEN_ATTEMPTS = 2;
 
+const UPLOAD_LIFETIME_MS = Duration.toMillis(Duration.hours(1));
+
 export interface StagedWrapSet {
   readonly deks: readonly WrappedDek[];
   readonly wrapUploadId: string;
-  readonly expiresAtMs: number;
+  readonly retryUntilMs: number;
 }
 
 export interface WrapUploadTarget {
@@ -33,7 +35,7 @@ function isStagedBytesRefusal(error: unknown): boolean {
 const sendParts = Effect.fn("wrap-upload.sendParts")(function* (
   client: MaruhiClient,
   target: WrapUploadTarget,
-  upload: { readonly uploadId: string; readonly expiresAtMs: number },
+  upload: { readonly uploadId: string; readonly retryUntilMs: number },
   deks: readonly WrappedDek[],
 ): Effect.fn.Return<"staged" | "upload-lost", CliError> {
   const params = {
@@ -42,7 +44,7 @@ const sendParts = Effect.fn("wrap-upload.sendParts")(function* (
     uploadId: upload.uploadId,
   };
   for (const part of wrapParts(deks)) {
-    const remainingMs = upload.expiresAtMs - (yield* Clock.currentTimeMillis);
+    const remainingMs = upload.retryUntilMs - (yield* Clock.currentTimeMillis);
     const schedule = Schedule.exponential(STAGED_BYTES_RETRY_BASE).pipe(
       Schedule.modifyDelay(({ duration }: Schedule.Metadata<Duration.Duration, unknown>) =>
         Effect.succeed(Duration.min(duration, STAGED_BYTES_RETRY_MAX)),
@@ -77,8 +79,12 @@ const stageWrapUpload = Effect.fn("wrap-upload.stageWrapUpload")(function* (
         payload: { epoch: target.epoch },
       })
       .pipe(Effect.mapError(toCliError));
-    if ((yield* sendParts(client, target, opened, deks)) === "staged") {
-      return { deks, wrapUploadId: opened.uploadId, expiresAtMs: opened.expiresAtMs };
+    const upload = {
+      uploadId: opened.uploadId,
+      retryUntilMs: (yield* Clock.currentTimeMillis) + UPLOAD_LIFETIME_MS,
+    };
+    if ((yield* sendParts(client, target, upload, deks)) === "staged") {
+      return { deks, wrapUploadId: upload.uploadId, retryUntilMs: upload.retryUntilMs };
     }
   }
   return yield* Effect.fail(
@@ -111,7 +117,7 @@ export const stageWrapSet = Effect.fn("wrap-upload.stageWrapSet")(function* (
   if (added.length === 0) {
     return previous;
   }
-  const upload = { uploadId: previous.wrapUploadId, expiresAtMs: previous.expiresAtMs };
+  const upload = { uploadId: previous.wrapUploadId, retryUntilMs: previous.retryUntilMs };
   return (yield* sendParts(client, target, upload, added)) === "staged"
     ? { ...previous, deks }
     : yield* stageWrapUpload(client, target, deks);
