@@ -116,7 +116,7 @@ async function makeAddServer(input: {
   readonly ownDeks: readonly WireRecipientDek[];
   readonly currentEpoch?: number;
   readonly occupiedSlots?: readonly string[];
-  readonly occupiedSlotEncPub?: Readonly<Record<string, string>>;
+  readonly occupiedSlotEncPubDigest?: Readonly<Record<string, string>>;
   readonly listedStatements?: readonly WireDistributedEnvironmentStatement[];
   readonly onAppend?: (call: number) => AppendAnswer | undefined;
   readonly chainAfterConflict?: BuiltChain;
@@ -190,14 +190,14 @@ async function makeAddServer(input: {
       );
       if (conflict !== undefined) {
         const slot = `${environmentId}:${conflict.epoch}:${conflict.recipientUserId}`;
-        const storedEncPub = input.occupiedSlotEncPub?.[slot];
+        const storedEncPub = input.occupiedSlotEncPubDigest?.[slot];
         return {
           status: 409,
           json: {
             _tag: "DekWrapExists",
             epoch: conflict.epoch,
             recipientUserId: conflict.recipientUserId,
-            storedRecipientEncPubHex: storedEncPub ?? conflict.recipientEncPubHex,
+            storedRecipientEncPubDigestHex: storedEncPub ?? conflict.recipientEncPubDigestHex,
           },
         };
       }
@@ -333,7 +333,9 @@ describe("maruhi member add", () => {
       [1, acceptor.userId],
       [2, acceptor.userId],
     ]);
-    expect(wraps.every((wrap) => wrap.recipientEncPubHex === acceptor.encPubHex)).toBe(true);
+    expect(wraps.every((wrap) => wrap.recipientEncPubDigestHex === acceptor.encPubDigestHex)).toBe(
+      true,
+    );
     expect(state.removeBodies).toHaveLength(0);
     expect(env.logs.join("\n")).toContain(
       "Done: DEK wraps for every environment in the member's scope × every epoch were distributed to the new member (CRYPTO_SPEC §7)",
@@ -519,7 +521,7 @@ describe("maruhi member add", () => {
         }),
       ],
       occupiedSlots: [`${ENV_ID}:1:${acceptor.userId}`],
-      occupiedSlotEncPub: { [`${ENV_ID}:1:${acceptor.userId}`]: oldKeys.encPubHex },
+      occupiedSlotEncPubDigest: { [`${ENV_ID}:1:${acceptor.userId}`]: oldKeys.encPubDigestHex },
       onRegister: (call) => (call === 2 ? offSpec({ status: 500, json: {} }) : undefined),
     });
     const env = await startAddEnv(state, built.projectId);
@@ -535,7 +537,7 @@ describe("maruhi member add", () => {
             epoch: 1,
             recipientClass: "member",
             recipientUserId: acceptor.userId,
-            recipientEncPubHex: expect.any(String) as string,
+            recipientEncPubDigestHex: expect.any(String) as string,
           },
         ],
       },
@@ -658,7 +660,7 @@ describe("maruhi member add", () => {
         }),
       ],
       occupiedSlots: [`${ENV_ID}:1:${acceptor.userId}`],
-      occupiedSlotEncPub: { [`${ENV_ID}:1:${acceptor.userId}`]: oldKeys.encPubHex },
+      occupiedSlotEncPubDigest: { [`${ENV_ID}:1:${acceptor.userId}`]: oldKeys.encPubDigestHex },
     });
     const env = await startAddEnv(state, built.projectId);
 
@@ -674,16 +676,16 @@ describe("maruhi member add", () => {
             epoch: 1,
             recipientClass: "member",
             recipientUserId: acceptor.userId,
-            recipientEncPubHex: expect.any(String) as string,
+            recipientEncPubDigestHex: expect.any(String) as string,
           },
         ],
       },
     ]);
     const registered = state.registerBodies.flatMap((body) =>
-      body.deks.map((wrap) => [wrap.epoch, wrap.recipientEncPubHex] as const),
+      body.deks.map((wrap) => [wrap.epoch, wrap.recipientEncPubDigestHex] as const),
     );
-    expect(registered).toContainEqual([1, acceptor.encPubHex]);
-    expect(registered).toContainEqual([2, acceptor.encPubHex]);
+    expect(registered).toContainEqual([1, acceptor.encPubDigestHex]);
+    expect(registered).toContainEqual([2, acceptor.encPubDigestHex]);
     const logs = env.logs.join("\n");
     expect(logs).toContain("If leftover wraps addressed to the old key are found, the repair path");
     expect(logs).toContain("1 old-key wrap repaired");
@@ -723,7 +725,7 @@ describe("maruhi member add", () => {
         }),
       ],
       occupiedSlots: [slot],
-      occupiedSlotEncPub: { [slot]: acceptor.encPubHex },
+      occupiedSlotEncPubDigest: { [slot]: acceptor.encPubDigestHex },
     });
     const env = await startAddEnv(state, built.projectId);
 
@@ -757,7 +759,7 @@ describe("maruhi member add", () => {
         }),
       ],
       occupiedSlots: [slot],
-      occupiedSlotEncPub: { [slot]: strangerKeys.encPubHex },
+      occupiedSlotEncPubDigest: { [slot]: strangerKeys.encPubDigestHex },
     });
     const env = await startAddEnv(state, built.projectId);
 
@@ -772,15 +774,15 @@ describe("maruhi member add", () => {
             epoch: 1,
             recipientClass: "member",
             recipientUserId: acceptor.userId,
-            recipientEncPubHex: expect.any(String) as string,
+            recipientEncPubDigestHex: expect.any(String) as string,
           },
         ],
       },
     ]);
     const registered = state.registerBodies.flatMap((body) =>
-      body.deks.map((wrap) => [wrap.epoch, wrap.recipientEncPubHex] as const),
+      body.deks.map((wrap) => [wrap.epoch, wrap.recipientEncPubDigestHex] as const),
     );
-    expect(registered).toContainEqual([1, acceptor.encPubHex]);
+    expect(registered).toContainEqual([1, acceptor.encPubDigestHex]);
     const logs = env.logs.join("\n");
     expect(logs).toContain("1 old-key wrap repaired");
   });

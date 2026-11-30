@@ -128,13 +128,16 @@ function atLeast(role: Role, minimum: Role): boolean {
   return ROLE_RANK[role] >= ROLE_RANK[minimum];
 }
 
+async function encPubDigestOf(encPubHex: string): Promise<Uint8Array> {
+  return sha256(decodeHex(encPubHex) ?? new Uint8Array(0));
+}
+
 async function userFingerprintHex(
   encPubHex: string,
   sigPubHex: string,
 ): Promise<KeyFingerprintHex> {
-  const enc = decodeHex(encPubHex) ?? new Uint8Array(0);
   const sig = decodeHex(sigPubHex) ?? new Uint8Array(0);
-  const digest = await sha256(concatBytes(await sha256(enc), sig));
+  const digest = await sha256(concatBytes(await encPubDigestOf(encPubHex), sig));
   return encodeHex(digest.slice(0, FINGERPRINT_BYTES)) as KeyFingerprintHex;
 }
 
@@ -471,14 +474,15 @@ function registersTakenKey(
   );
 }
 
-function firstDeviceOf(
+async function firstDeviceOf(
   keys: { readonly encPubHex: string; readonly sigPubHex: string },
   keyFingerprintHex: KeyFingerprintHex,
   addedSeq: number,
-): ChainDevice {
+): Promise<ChainDevice> {
   return {
     ...FIRST_DEVICE_CAP,
     encPubHex: keys.encPubHex,
+    encPubDigestHex: encodeHex(await encPubDigestOf(keys.encPubHex)),
     sigPubHex: keys.sigPubHex,
     keyFingerprintHex,
     addedSeq,
@@ -953,11 +957,11 @@ async function consensusReason(
 
 const INITIAL_EPOCH = 1;
 
-function applyGenesis(
+async function applyGenesis(
   entry: ChainEntry & { readonly op: "genesis" },
   state: MutableChainState,
-): void {
-  const device = firstDeviceOf(entry.payload, entry.actor.keyFingerprintHex, entry.seq);
+): Promise<void> {
+  const device = await firstDeviceOf(entry.payload, entry.actor.keyFingerprintHex, entry.seq);
   state.members.set(entry.actor.userId, {
     userId: entry.actor.userId,
     role: "owner",
@@ -973,7 +977,7 @@ async function applyAddMember(
   seq: number,
 ): Promise<void> {
   const p = operation.payload;
-  const device = firstDeviceOf(p, await userFingerprintHex(p.encPubHex, p.sigPubHex), seq);
+  const device = await firstDeviceOf(p, await userFingerprintHex(p.encPubHex, p.sigPubHex), seq);
   state.members.set(p.targetUserId, {
     userId: p.targetUserId,
     role: p.role,
@@ -997,6 +1001,7 @@ async function applyAddDevice(
   const device: ChainDevice = {
     keyFingerprintHex: await userFingerprintHex(p.encPubHex, p.sigPubHex),
     encPubHex: p.encPubHex,
+    encPubDigestHex: encodeHex(await encPubDigestOf(p.encPubHex)),
     sigPubHex: p.sigPubHex,
     roleCap: p.roleCap,
     scope: memberScopeOf(p),
@@ -1053,16 +1058,18 @@ function applyRemoveMember(
   }
 }
 
-function applyGrantServer(
+async function applyGrantServer(
   operation: Extract<ProposableOperation, { op: "grant_server" }>,
   state: MutableChainState,
   seq: number,
-): void {
+): Promise<void> {
   const p = operation.payload;
+  const serverEncPubDigestHex = encodeHex(await encPubDigestOf(p.serverEncPubHex));
   state.namedServerKeys.set(p.serverEncPubHex, p.serverKeyFingerprintHex);
   state.serverGrants.set(p.serverKeyFingerprintHex, {
     serverKeyFingerprintHex: p.serverKeyFingerprintHex,
     serverEncPubHex: p.serverEncPubHex,
+    serverEncPubDigestHex,
     grantSeq: seq,
     scopeEnvironmentIds: [...p.scopeEnvironmentIds],
     leasePolicy: p.leasePolicy.map((element) => ({
@@ -1336,7 +1343,7 @@ async function evaluateEntry(
   state: MutableChainState,
 ): Promise<ChainInvalidReason | AppliedOperation | null> {
   if (entry.op === "genesis") {
-    applyGenesis(entry, state);
+    await applyGenesis(entry, state);
     return { operation: entry, actorUserId: entry.actor.userId };
   }
   const member = state.members.get(entry.actor.userId);

@@ -13,6 +13,7 @@ import {
 import { testKeyFingerprintHex, testUserId } from "@maruhi/crypto/test-support";
 import type { WireWrappedDek } from "@maruhi/test-kit";
 import {
+  encPubDigestHexOf,
   encryptValue,
   hexBytes,
   signEntryAt,
@@ -68,6 +69,7 @@ const CI_BOX = "user-allmember-0013@ci-box";
 
 interface DevicePublic {
   readonly encPubHex: string;
+  readonly encPubDigestHex: string;
   readonly sigPubHex: string;
   readonly fp: KeyFingerprintHex;
 }
@@ -76,6 +78,7 @@ function vectorDevice(name: string): DevicePublic {
   const keys = vectorKeyNamed(name);
   return {
     encPubHex: keys.enc_pub_hex,
+    encPubDigestHex: keys.enc_pub_digest_hex,
     sigPubHex: keys.sig_pub_hex,
     fp: keys.key_fingerprint_hex,
   };
@@ -92,6 +95,7 @@ async function freshDevice(): Promise<DevicePublic> {
   }
   return {
     encPubHex: encodeHex(encPub),
+    encPubDigestHex: await encPubDigestHexOf(encodeHex(encPub)),
     sigPubHex: encodeHex(sigPub),
     fp: testKeyFingerprintHex(encodeHex(digest.value)),
   };
@@ -202,7 +206,7 @@ async function createEnvironmentWithSlots(
 
 interface WireRecipientDek {
   readonly epoch: number;
-  readonly recipientEncPubHex?: string;
+  readonly recipientEncPubDigestHex?: string;
   readonly encHex: string;
   readonly ciphertextHex: string;
 }
@@ -281,7 +285,7 @@ async function attestationRows(): Promise<Record<string, unknown>[]> {
 async function wrapRows(environmentId: string = ENV): Promise<Record<string, unknown>[]> {
   return queryProjectDo(
     projectId,
-    "SELECT recipient_user_id, recipient_enc_pub_hex FROM dek_wraps WHERE environment_id = ? ORDER BY recipient_user_id, recipient_enc_pub_hex",
+    "SELECT recipient_user_id, recipient_enc_pub_digest_hex FROM dek_wraps WHERE environment_id = ? ORDER BY recipient_user_id, recipient_enc_pub_digest_hex",
     environmentId,
   );
 }
@@ -344,23 +348,26 @@ describe("add_device acceptance and mirror (CRYPTO_SPEC §6.2 / AUDIT_SPEC §3.4
     ]);
     expect(full.response.status).toBe(200);
     expect(
-      (await wrapRows()).map((row) => [row["recipient_user_id"], row["recipient_enc_pub_hex"]]),
+      (await wrapRows()).map((row) => [
+        row["recipient_user_id"],
+        row["recipient_enc_pub_digest_hex"],
+      ]),
     ).toEqual(
       [
-        [MEMBER, vectorKeyOf(MEMBER).enc_pub_hex],
-        [OWNER, vectorKeyOf(OWNER).enc_pub_hex],
-        [OWNER, phone.encPubHex],
-        [READER, vectorKeyOf(READER).enc_pub_hex],
+        [MEMBER, vectorKeyOf(MEMBER).enc_pub_digest_hex],
+        [OWNER, vectorKeyOf(OWNER).enc_pub_digest_hex],
+        [OWNER, phone.encPubDigestHex],
+        [READER, vectorKeyOf(READER).enc_pub_digest_hex],
       ].toSorted((a, b) => `${a[0]}:${a[1]}`.localeCompare(`${b[0]}:${b[1]}`)),
     );
 
     const mine = await listMyDeks(OWNER);
     expect(mine).toHaveLength(2);
-    expect(mine.map((row) => row.recipientEncPubHex).toSorted()).toEqual(
-      [vectorKeyOf(OWNER).enc_pub_hex, phone.encPubHex].toSorted(),
+    expect(mine.map((row) => row.recipientEncPubDigestHex).toSorted()).toEqual(
+      [vectorKeyOf(OWNER).enc_pub_digest_hex, phone.encPubDigestHex].toSorted(),
     );
-    expect((await listMyDeks(MEMBER)).map((row) => row.recipientEncPubHex)).toEqual([
-      vectorKeyOf(MEMBER).enc_pub_hex,
+    expect((await listMyDeks(MEMBER)).map((row) => row.recipientEncPubDigestHex)).toEqual([
+      vectorKeyOf(MEMBER).enc_pub_digest_hex,
     ]);
   });
 
@@ -596,9 +603,9 @@ describe("two-stage authorization — a device's effective permissions (design r
       deks: [own],
     });
     expect(registered.status).toBe(204);
-    expect((await listMyDeks(READER)).map((row) => row.recipientEncPubHex).toSorted()).toEqual(
-      [vectorKeyOf(READER).enc_pub_hex, second.encPubHex].toSorted(),
-    );
+    expect(
+      (await listMyDeks(READER)).map((row) => row.recipientEncPubDigestHex).toSorted(),
+    ).toEqual([vectorKeyOf(READER).enc_pub_digest_hex, second.encPubDigestHex].toSorted());
 
     const removed = await requestJson("DELETE", `/environments/${ENV}/deks`, token(OWNER), {
       wraps: [
@@ -606,7 +613,7 @@ describe("two-stage authorization — a device's effective permissions (design r
           epoch: 1,
           recipientClass: "member",
           recipientUserId: MEMBER,
-          recipientEncPubHex: vectorKeyOf(MEMBER).enc_pub_hex,
+          recipientEncPubDigestHex: vectorKeyOf(MEMBER).enc_pub_digest_hex,
         },
       ],
     });
@@ -678,14 +685,17 @@ describe("two-stage authorization — a device's effective permissions (design r
           epoch: 1,
           recipientClass: "member",
           recipientUserId: OWNER,
-          recipientEncPubHex: phone.encPubHex,
+          recipientEncPubDigestHex: phone.encPubDigestHex,
         },
       ],
     });
     expect(precise.status).toBe(204);
     expect(
-      (await wrapRows()).map((row) => [row["recipient_user_id"], row["recipient_enc_pub_hex"]]),
-    ).not.toContainEqual([OWNER, phone.encPubHex]);
+      (await wrapRows()).map((row) => [
+        row["recipient_user_id"],
+        row["recipient_enc_pub_digest_hex"],
+      ]),
+    ).not.toContainEqual([OWNER, phone.encPubDigestHex]);
     expect(await wrapRows()).toHaveLength(3);
     const primary = await requestJson("DELETE", `/environments/${ENV}/deks`, token(OWNER), {
       wraps: [
@@ -693,7 +703,7 @@ describe("two-stage authorization — a device's effective permissions (design r
           epoch: 1,
           recipientClass: "member",
           recipientUserId: OWNER,
-          recipientEncPubHex: vectorKeyOf(OWNER).enc_pub_hex,
+          recipientEncPubDigestHex: vectorKeyOf(OWNER).enc_pub_digest_hex,
         },
       ],
     });
@@ -705,7 +715,7 @@ describe("two-stage authorization — a device's effective permissions (design r
           epoch: 1,
           recipientClass: "member",
           recipientUserId: OWNER,
-          recipientEncPubHex: phone.encPubHex,
+          recipientEncPubDigestHex: phone.encPubDigestHex,
         },
       ],
     });
@@ -733,7 +743,7 @@ describe("version skew — a single-device chain (input equivalent to a pre-K2 c
     expect(created.status).toBe(200);
     const mine = await listMyDeks(READER);
     expect(mine).toHaveLength(1);
-    expect(mine[0]?.recipientEncPubHex).toBe(vectorKeyOf(READER).enc_pub_hex);
+    expect(mine[0]?.recipientEncPubDigestHex).toBe(vectorKeyOf(READER).enc_pub_digest_hex);
 
     const removed = await requestJson("DELETE", `/environments/${ENV}/deks`, token(OWNER), {
       wraps: [
@@ -741,7 +751,7 @@ describe("version skew — a single-device chain (input equivalent to a pre-K2 c
           epoch: 1,
           recipientClass: "member",
           recipientUserId: READER,
-          recipientEncPubHex: vectorKeyOf(READER).enc_pub_hex,
+          recipientEncPubDigestHex: vectorKeyOf(READER).enc_pub_digest_hex,
         },
       ],
     });

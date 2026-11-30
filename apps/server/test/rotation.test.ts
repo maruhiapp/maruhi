@@ -656,7 +656,7 @@ describe("recipient-key consistency (AUTH_SPEC §12-6 — the B1a addendum)", ()
       _tag: "DekWrapExists",
       epoch: 1,
       recipientUserId: MEMBER,
-      storedRecipientEncPubHex: vectorKeyOf(MEMBER).enc_pub_hex,
+      storedRecipientEncPubDigestHex: vectorKeyOf(MEMBER).enc_pub_digest_hex,
     });
   });
 

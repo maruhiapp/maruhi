@@ -53,6 +53,12 @@ function recipientEncPubHex(recipient: WrapRecipient): string {
   return recipient.kind === "member" ? recipient.device.encPubHex : recipient.grant.serverEncPubHex;
 }
 
+function recipientEncPubDigestHex(recipient: WrapRecipient): string {
+  return recipient.kind === "member"
+    ? recipient.device.encPubDigestHex
+    : recipient.grant.serverEncPubDigestHex;
+}
+
 type WrapBuildResult =
   | { readonly kind: "ok"; readonly wrap: WrappedDek }
   | { readonly kind: "failed"; readonly reason: string };
@@ -109,7 +115,7 @@ function wrapAndSignForEffect(input: {
           environmentId,
           epoch,
           recipientUserId: id,
-          recipientEncPubHex: encPubHex,
+          recipientEncPubDigestHex: recipientEncPubDigestHex(recipient),
           encHex,
           ciphertextHex,
           signerUserId: input.signerUserId,
@@ -125,7 +131,7 @@ function wrapAndSignForEffect(input: {
       suite: SUITE_ID,
       epoch,
       ...recipientPositionOf(recipient),
-      recipientEncPubHex: encPubHex,
+      recipientEncPubDigestHex: recipientEncPubDigestHex(recipient),
       encHex,
       ciphertextHex,
       signatureHex,

@@ -4081,14 +4081,23 @@ def gen_chain_entries():
 
 SIGNED_FIELDS_ORDER = [
     "domain", "project_id", "environment_id", "epoch", "recipient_user_id",
-    "recipient_enc_pub_hex", "enc_hex", "ciphertext_hex", "signer_user_id",
+    "recipient_enc_pub_digest_hex", "enc_hex", "ciphertext_hex", "signer_user_id",
 ]
+
+
+def with_enc_pub_digest(ctx: dict) -> dict:
+    return dict(
+        ctx,
+        recipient_enc_pub_digest_hex=hashlib.sha256(
+            bytes.fromhex(ctx["recipient_enc_pub_hex"])
+        ).hexdigest(),
+    )
 
 
 def wrap_signature_signed_bytes(ctx: dict) -> bytes:
     return lp_encode([
         ctx["domain"], ctx["project_id"], ctx["environment_id"], ctx["epoch"],
-        ctx["recipient_user_id"], ctx["recipient_enc_pub_hex"],
+        ctx["recipient_user_id"], ctx["recipient_enc_pub_digest_hex"],
         ctx["enc_hex"], ctx["ciphertext_hex"], ctx["signer_user_id"],
     ])
 
@@ -4101,7 +4110,7 @@ def gen_dek_wrap_signature():
     owner = make_user(pat(0x10, 32), pat(0x20, 32))
     member = make_user(pat(0x30, 32), pat(0x40, 32))
 
-    base_ctx = {
+    base_ctx = with_enc_pub_digest({
         "suite": "maruhi/v2",
         "domain": "maruhi/v2/dek-wrap-sig",
         "project_id": wrap["project_id"],
@@ -4112,7 +4121,7 @@ def gen_dek_wrap_signature():
         "enc_hex": wrap["enc_hex"],
         "ciphertext_hex": wrap["ciphertext_hex"],
         "signer_user_id": "user-owner-0001",
-    }
+    })
     base_signed = wrap_signature_signed_bytes(base_ctx)
     base_sig = owner["sig_sk"].sign(base_signed)
 
@@ -4124,7 +4133,7 @@ def gen_dek_wrap_signature():
     tampered_sig[-1] ^= 0x01
 
     def negative(name, overrides, verify_key_hex, note, signature=None):
-        ctx = dict(base_ctx, **overrides)
+        ctx = with_enc_pub_digest(dict(base_ctx, **overrides))
         return {
             "name": name,
             "base": "basic",
@@ -4184,7 +4193,7 @@ def gen_dek_wrap_signature():
             "recipient-key-mismatch",
             {"recipient_enc_pub_hex": owner["enc_pub_hex"]},
             owner["sig_pub_hex"],
-            "substituting the recipient enc public key fails signature verification (recipient_enc_pub_hex is also signed)",
+            "substituting the recipient enc public key fails signature verification (its digest recipient_enc_pub_digest_hex is signed)",
         ),
         negative(
             "wrong-signer-key",
@@ -4207,7 +4216,7 @@ def gen_dek_wrap_signature():
     ]
 
     server_wrap = next(v for v in dek_wrap["vectors"] if v["name"] == "server-basic")
-    server_ctx = {
+    server_ctx = with_enc_pub_digest({
         "suite": "maruhi/v2",
         "domain": "maruhi/v2/dek-wrap-sig",
         "project_id": server_wrap["project_id"],
@@ -4218,12 +4227,12 @@ def gen_dek_wrap_signature():
         "enc_hex": server_wrap["enc_hex"],
         "ciphertext_hex": server_wrap["ciphertext_hex"],
         "signer_user_id": "user-owner-0001",
-    }
+    })
     server_signed = wrap_signature_signed_bytes(server_ctx)
     server_sig = owner["sig_sk"].sign(server_signed)
 
     def server_negative(name, overrides, note):
-        ctx = dict(server_ctx, **overrides)
+        ctx = with_enc_pub_digest(dict(server_ctx, **overrides))
         return {
             "name": name,
             "base": "server-basic",
@@ -4253,16 +4262,16 @@ def gen_dek_wrap_signature():
         server_negative(
             "server-recipient-key-mismatch",
             {"recipient_enc_pub_hex": dek_wrap["recipient_keypair"]["pkRm_hex"]},
-            "substituting the server enc public key (with a member key) fails signature verification (recipient_enc_pub_hex is also signed)",
+            "substituting the server enc public key (with a member key) fails signature verification (its digest recipient_enc_pub_digest_hex is signed)",
         ),
     ]
 
     write(
         "dek-wrap-signature.json",
         {
-            "description": "CRYPTO_SPEC §5.1: the DEK-wrap registration signature (Ed25519). signed_bytes = LP(\"<suite>/dek-wrap-sig\", project_id, environment_id, epoch, recipient_user_id, recipient_enc_pub_hex, enc_hex, ciphertext_hex, signer_user_id). The wrap body is identical to dek-wrap.json's basic vector",
+            "description": "CRYPTO_SPEC §5.1: the DEK-wrap registration signature (Ed25519). signed_bytes = LP(\"<suite>/dek-wrap-sig\", project_id, environment_id, epoch, recipient_user_id, recipient_enc_pub_digest_hex, enc_hex, ciphertext_hex, signer_user_id). recipient_enc_pub_digest_hex = lowercase hex of SHA-256(the recipient enc public key) (§3; maruhi/v2), and each context also carries the full key as recipient_enc_pub_hex, which is not signed. The wrap body is identical to dek-wrap.json's basic vector",
             "signed_fields_order": SIGNED_FIELDS_ORDER,
-            "binary_encoding": "the recipient enc public key / HPKE enc / wrap ciphertext go into LP as lowercase hex strings (the same convention as chain-entries.json's binary_encoding)",
+            "binary_encoding": "the recipient enc public key digest / HPKE enc / wrap ciphertext go into LP as lowercase hex strings (the same convention as chain-entries.json's binary_encoding)",
             "signer": {
                 "user_id": "user-owner-0001",
                 "sig_sk_seed_hex": pat(0x20, 32).hex(),
@@ -4275,7 +4284,7 @@ def gen_dek_wrap_signature():
                 "sig_pub_hex": member["sig_pub_hex"],
                 "note": "for the wrong-signer-key negative (chain-entries.json's user-member-0002)",
             },
-            "server_recipient_note": "recipient class server (§9 / AUTH_SPEC §12-6; 2026-08-12): the recipient_user_id position takes the server key FP (lowercase hex), and recipient_enc_pub_hex the server enc public key. Pinned by server-basic and its negatives",
+            "server_recipient_note": "recipient class server (§9 / AUTH_SPEC §12-6; 2026-08-12): the recipient_user_id position takes the server key FP (lowercase hex), and recipient_enc_pub_digest_hex the digest of the server enc public key. Pinned by server-basic and its negatives",
             "vectors": [
                 dict(
                     base_ctx,
@@ -7790,6 +7799,7 @@ def gen_recipient_sets():
             "label": label,
             "server_key_fingerprint_hex": key["fp_hex"],
             "server_enc_pub_hex": key["enc_pub_hex"],
+            "server_enc_pub_digest_hex": hashlib.sha256(bytes.fromhex(key["enc_pub_hex"])).hexdigest(),
             "scope_environments": scope_environments,
         }
 
@@ -7799,6 +7809,7 @@ def gen_recipient_sets():
             "label": label,
             "key_fingerprint_hex": key["fp_hex"],
             "enc_pub_hex": key["enc_pub_hex"],
+            "enc_pub_digest_hex": hashlib.sha256(bytes.fromhex(key["enc_pub_hex"])).hexdigest(),
             "sig_pub_hex": key["sig_pub_hex"],
             "role_cap": role_cap,
             "scope": scope,

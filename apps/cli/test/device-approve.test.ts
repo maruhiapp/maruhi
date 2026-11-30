@@ -116,10 +116,10 @@ describe("maruhi device approve", () => {
     expect(
       state.registered[0]?.deks.map((wrap) => [
         wrap["recipientUserId"],
-        wrap["recipientEncPubHex"],
+        wrap["recipientEncPubDigestHex"],
         wrap["epoch"],
       ]),
-    ).toEqual([[owner.userId, dev2.encPubHex, 1]]);
+    ).toEqual([[owner.userId, dev2.encPubDigestHex, 1]]);
     const recorded = await readOwnDevices(env, server.origin);
     const row = recorded.find((candidate) => candidate.keyFingerprintHex === dev2.fingerprintHex);
     expect(row).toMatchObject({

@@ -288,6 +288,8 @@ export function serverGrantsMatchVector(
       return (
         actual !== undefined &&
         actual.serverEncPubHex === grant.server_enc_pub_hex &&
+        actual.serverEncPubDigestHex.length === 64 &&
+        actual.serverEncPubDigestHex.startsWith(grant.server_key_fingerprint_hex) &&
         actual.grantSeq === grant.grant_seq &&
         actual.scopeEnvironmentIds.join(",") === grant.scope_environments.join(",") &&
         JSON.stringify(

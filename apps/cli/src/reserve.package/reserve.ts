@@ -15,6 +15,7 @@ export interface ReserveKeys {
   readonly encKeyPair: EncryptionKeyPair;
   readonly sigKeyPair: SigningKeyPair;
   readonly fingerprintHex: string;
+  readonly encPubDigestHex: string;
 }
 
 function reserveKeysFromRecord(record: StoredMasterKey): Effect.Effect<ReserveKeys, CliError> {
@@ -24,13 +25,7 @@ function reserveKeysFromRecord(record: StoredMasterKey): Effect.Effect<ReserveKe
         "The reserve-key record cannot be loaded (unknown suite or corrupt). Update maruhi to the latest version and re-run",
       ),
     ),
-    Effect.map((keys): ReserveKeys => ({
-      reserve: true,
-      record: keys.record,
-      encKeyPair: keys.encKeyPair,
-      sigKeyPair: keys.sigKeyPair,
-      fingerprintHex: keys.fingerprintHex,
-    })),
+    Effect.map((keys): ReserveKeys => ({ ...keys, reserve: true })),
   );
 }
 

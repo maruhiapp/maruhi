@@ -3,6 +3,7 @@ import {
   buildChain,
   createEnvironmentOp,
   distributedWrap,
+  encPubDigestHexOf,
   genesisOp,
   grantServerOp,
   valueSignedBytesHashOf,
@@ -437,13 +438,15 @@ describe("maruhi env rotate", () => {
       deks: readonly {
         recipientClass?: string;
         recipientUserId: string;
-        recipientEncPubHex: string;
+        recipientEncPubDigestHex: string;
       }[];
     };
     expect(body.deks).toHaveLength(2);
     const serverWrap = body.deks.find((wrap) => wrap.recipientClass === "server");
     expect(serverWrap?.recipientUserId).toBe(grantEntry.payload.serverKeyFingerprintHex);
-    expect(serverWrap?.recipientEncPubHex).toBe(grantEntry.payload.serverEncPubHex);
+    expect(serverWrap?.recipientEncPubDigestHex).toBe(
+      await encPubDigestHexOf(grantEntry.payload.serverEncPubHex),
+    );
   });
 
   it("a grant_server disclosing only a different environment never stops this environment's revocation rotation (§7)", async () => {

@@ -201,6 +201,7 @@ const addDeviceWithReserve = Effect.fn("key-recover.addDeviceWithReserve")(funct
   const recipient: DekRecipient = {
     userId: input.session.userId,
     encPubHex: input.reserve.record.encPubHex,
+    encPubDigestHex: input.reserve.encPubDigestHex,
     encKeyPair: input.reserve.encKeyPair,
   };
   const backfill = yield* backfillToDevice({
@@ -328,15 +329,7 @@ export const keyRecoverOp = Effect.fn("key-recover.keyRecoverOp")(function* (inp
       ? yield* Effect.flatMap(
           requestHandoffReserve({ session: input.session, client: input.client }),
           (record) => mapUnloadableRecoveryBlob(importMasterKeys(record)),
-        ).pipe(
-          Effect.map((keys): ReserveKeys => ({
-            reserve: true,
-            record: keys.record,
-            encKeyPair: keys.encKeyPair,
-            sigKeyPair: keys.sigKeyPair,
-            fingerprintHex: keys.fingerprintHex,
-          })),
-        )
+        ).pipe(Effect.map((keys): ReserveKeys => ({ ...keys, reserve: true })))
       : yield* openLedgerReserve({
           session: input.session,
           client: input.client,

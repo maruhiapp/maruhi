@@ -228,6 +228,7 @@ export interface PendingProposal {
 export interface ServerGrant {
   readonly serverKeyFingerprintHex: KeyFingerprintHex;
   readonly serverEncPubHex: string;
+  readonly serverEncPubDigestHex: string;
   readonly grantSeq: number;
   readonly scopeEnvironmentIds: readonly EnvironmentId[];
   readonly leasePolicy: readonly LeasePolicyIssuer[];

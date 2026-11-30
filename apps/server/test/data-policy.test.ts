@@ -216,7 +216,7 @@ describe("quantity policy (the rest of §12-8: environment / variable / wrap cou
       epoch: 1,
       recipientClass: "member" as const,
       recipientUserId: `u${index}`,
-      recipientEncPubHex: "ab".repeat(1216),
+      recipientEncPubDigestHex: "ab".repeat(32),
       encHex: "cd".repeat(1120),
       ciphertextHex: "ef".repeat(48),
       signatureHex: "00".repeat(64),
@@ -236,7 +236,7 @@ describe("quantity policy (the rest of §12-8: environment / variable / wrap cou
       projectId,
       `WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < ?)
        INSERT INTO dek_wraps
-         (environment_id, epoch, recipient_user_id, suite, recipient_enc_pub_hex, enc_hex, ciphertext_hex,
+         (environment_id, epoch, recipient_user_id, suite, recipient_enc_pub_digest_hex, enc_hex, ciphertext_hex,
           signature_hex, signer_user_id, signer_key_fingerprint, created_at)
        SELECT 'env-wrap-seed', n, 'u-seed', 'maruhi/v2', '', '', '', '', '', '', 0 FROM seq`,
       MAX_PROJECT_DEK_WRAP_ROWS - 3,
@@ -281,14 +281,14 @@ describe("quantity policy (the rest of §12-8: environment / variable / wrap cou
         epoch: 1,
         recipientClass: "member" as const,
         recipientUserId,
-        recipientEncPubHex: vectorKeyOf(recipientUserId).enc_pub_hex,
+        recipientEncPubDigestHex: vectorKeyOf(recipientUserId).enc_pub_digest_hex,
       })),
     });
     expect(removedOne.status).toBe(204);
     await queryProjectDo(
       projectId,
       `INSERT INTO dek_wraps
-         (environment_id, epoch, recipient_user_id, suite, recipient_enc_pub_hex, enc_hex, ciphertext_hex,
+         (environment_id, epoch, recipient_user_id, suite, recipient_enc_pub_digest_hex, enc_hex, ciphertext_hex,
           signature_hex, signer_user_id, signer_key_fingerprint, created_at)
        VALUES ('env-wrap-seed', 0, 'u-seed-extra', 'maruhi/v2', '', '', '', '', '', '', 0)`,
     );
@@ -461,7 +461,7 @@ describe("deriving the error contract from declarations (data-http.ts unwrapData
               kind: "dek-wrap-exists",
               epoch: 2,
               recipientUserId: READER,
-              storedRecipientEncPubHex: "ab".repeat(1216),
+              storedRecipientEncPubDigestHex: "ab".repeat(32),
             }),
             testProjectId(projectId),
             endpoint,
@@ -472,7 +472,7 @@ describe("deriving the error contract from declarations (data-http.ts unwrapData
       expect(error).toMatchObject({
         epoch: 2,
         recipientUserId: READER,
-        storedRecipientEncPubHex: "ab".repeat(1216),
+        storedRecipientEncPubDigestHex: "ab".repeat(32),
       });
     }
   });
@@ -566,7 +566,7 @@ describe("deriving the error contract from declarations (data-http.ts unwrapData
       kind: "dek-wrap-exists",
       epoch: 2,
       recipientUserId: READER,
-      storedRecipientEncPubHex: "ab".repeat(1216),
+      storedRecipientEncPubDigestHex: "ab".repeat(32),
     },
     "dek-wrap-not-found": { kind: "dek-wrap-not-found", epoch: 2, recipientUserId: READER },
     "rotation-flag-not-found": {

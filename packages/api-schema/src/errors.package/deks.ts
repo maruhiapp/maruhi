@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-import { EncPubHex } from "../hex.ts";
+import { Sha256Hex } from "../hex.ts";
 
 export const DekWrapRejectReasonSchema = Schema.Literals([
   "recipient-not-member",
@@ -24,7 +24,7 @@ export class DekWrapExistsError extends Schema.TaggedError<DekWrapExistsError>()
   {
     epoch: Schema.Number,
     recipientUserId: Schema.String,
-    storedRecipientEncPubHex: EncPubHex,
+    storedRecipientEncPubDigestHex: Sha256Hex,
   },
   { httpApiStatus: 409 },
 ) {}

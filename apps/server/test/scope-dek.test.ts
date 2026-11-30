@@ -227,6 +227,7 @@ const memberOf = (userId: string, encByte: string, sigByte: string, scope: Membe
           {
             keyFingerprintHex: testKeyFingerprintHex(`${encByte}${sigByte}`.repeat(8)),
             encPubHex: encByte.repeat(32),
+            encPubDigestHex: encByte.repeat(32),
             sigPubHex: sigByte.repeat(32),
             roleCap: "owner" as const,
             scope: { kind: "all" as const },
@@ -255,6 +256,7 @@ describe("expectedWrapRecipientCount — the single definition of R(E) (CRYPTO_S
           {
             serverKeyFingerprintHex: fp,
             serverEncPubHex: "44".repeat(1216),
+            serverEncPubDigestHex: "44".repeat(32),
             grantSeq: 1,
             scopeEnvironmentIds: [testEnvironmentId("env-prod")],
             leasePolicy: [],

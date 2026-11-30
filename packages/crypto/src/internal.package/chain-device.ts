@@ -20,6 +20,7 @@ export const FIRST_DEVICE_CAP: DeviceCap = { roleCap: "owner", scope: ALL_SCOPE 
 export interface ChainDevice extends DeviceCap {
   readonly keyFingerprintHex: KeyFingerprintHex;
   readonly encPubHex: string;
+  readonly encPubDigestHex: string;
   readonly sigPubHex: string;
   readonly addedSeq: number;
 }

@@ -236,7 +236,7 @@ describe("the DEK-wrap repair path (§12-6: delete → re-register the shortfall
           epoch: 1,
           recipientClass: "member",
           recipientUserId: READER,
-          recipientEncPubHex: vectorKeyOf(READER).enc_pub_hex,
+          recipientEncPubDigestHex: vectorKeyOf(READER).enc_pub_digest_hex,
         },
       ],
     });
@@ -291,7 +291,7 @@ describe("the DEK-wrap repair path (§12-6: delete → re-register the shortfall
           epoch: 1,
           recipientClass: "member",
           recipientUserId: READER,
-          recipientEncPubHex: vectorKeyOf(READER).enc_pub_hex,
+          recipientEncPubDigestHex: vectorKeyOf(READER).enc_pub_digest_hex,
         },
       ],
     });
@@ -305,7 +305,7 @@ describe("the DEK-wrap repair path (§12-6: delete → re-register the shortfall
           epoch: 1,
           recipientClass: "member",
           recipientUserId: READER,
-          recipientEncPubHex: vectorKeyOf(READER).enc_pub_hex,
+          recipientEncPubDigestHex: vectorKeyOf(READER).enc_pub_digest_hex,
         },
       ],
     });
@@ -317,7 +317,7 @@ describe("the DEK-wrap repair path (§12-6: delete → re-register the shortfall
           epoch: 1,
           recipientClass: "member",
           recipientUserId: READER,
-          recipientEncPubHex: vectorKeyOf(READER).enc_pub_hex,
+          recipientEncPubDigestHex: vectorKeyOf(READER).enc_pub_digest_hex,
         },
       ],
     });
@@ -333,13 +333,13 @@ describe("the DEK-wrap repair path (§12-6: delete → re-register the shortfall
           epoch: 1,
           recipientClass: "member",
           recipientUserId: READER,
-          recipientEncPubHex: vectorKeyOf(READER).enc_pub_hex,
+          recipientEncPubDigestHex: vectorKeyOf(READER).enc_pub_digest_hex,
         },
         {
           epoch: 1,
           recipientClass: "member",
           recipientUserId: "user-nobody-0404",
-          recipientEncPubHex: "ab".repeat(1216),
+          recipientEncPubDigestHex: "ab".repeat(32),
         },
       ],
     });
@@ -365,13 +365,13 @@ describe("the DEK-wrap repair path (§12-6: delete → re-register the shortfall
           epoch: 1,
           recipientClass: "member",
           recipientUserId: READER,
-          recipientEncPubHex: vectorKeyOf(READER).enc_pub_hex,
+          recipientEncPubDigestHex: vectorKeyOf(READER).enc_pub_digest_hex,
         },
         {
           epoch: 1,
           recipientClass: "member",
           recipientUserId: READER,
-          recipientEncPubHex: vectorKeyOf(READER).enc_pub_hex,
+          recipientEncPubDigestHex: vectorKeyOf(READER).enc_pub_digest_hex,
         },
       ],
     });
@@ -387,7 +387,7 @@ describe("the DEK-wrap repair path (§12-6: delete → re-register the shortfall
         epoch: 1,
         recipientClass: "member" as const,
         recipientUserId,
-        recipientEncPubHex: vectorKeyOf(recipientUserId).enc_pub_hex,
+        recipientEncPubDigestHex: vectorKeyOf(recipientUserId).enc_pub_digest_hex,
       })),
     });
     expect(removed.status).toBe(204);
@@ -446,10 +446,14 @@ describe("the DEK-wrap repair path (§12-6: delete → re-register the shortfall
         epoch: 1,
         recipientClass: "member",
         recipientUserId: `u${index}`,
-        recipientEncPubHex: "ab".repeat(1216),
+        recipientEncPubDigestHex: "ab".repeat(32),
       })),
     });
-    expect(oversized.status).toBe(413);
+    expect(oversized.status).toBe(422);
+    await expect(oversized.json()).resolves.toMatchObject({
+      resource: "dek-wraps-per-request",
+      limit: MAX_DEK_WRAPS_PER_REQUEST,
+    });
     const removedEnv = await deleteEnvironmentRequest(fixture, ENV, OWNER);
     expect(removedEnv.status).toBe(204);
     const gone = await requestJson("DELETE", `/environments/${ENV}/deks`, token(OWNER), {
@@ -458,7 +462,7 @@ describe("the DEK-wrap repair path (§12-6: delete → re-register the shortfall
           epoch: 1,
           recipientClass: "member",
           recipientUserId: READER,
-          recipientEncPubHex: vectorKeyOf(READER).enc_pub_hex,
+          recipientEncPubDigestHex: vectorKeyOf(READER).enc_pub_digest_hex,
         },
       ],
     });

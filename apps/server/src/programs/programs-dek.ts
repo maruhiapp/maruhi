@@ -76,7 +76,7 @@ export const registerDekWrapsProgram = Effect.fn("programs-dek.registerDekWrapsP
 
 type ResolvedWrapRef = DekRecipientPosition & {
   readonly epoch: number;
-  readonly recipientEncPubHex: string;
+  readonly recipientEncPubDigestHex: string;
 };
 
 export const deleteDekWrapsProgram = Effect.fn("programs-dek.deleteDekWrapsProgram")(function* (
@@ -103,7 +103,7 @@ export const deleteDekWrapsProgram = Effect.fn("programs-dek.deleteDekWrapsProgr
     const slot = (yield* store.listWrapSlots(environmentId, ref.epoch, ref.recipientUserId)).find(
       (candidate) =>
         candidate.recipientClass === ref.recipientClass &&
-        candidate.recipientEncPubHex === ref.recipientEncPubHex,
+        candidate.recipientEncPubDigestHex === ref.recipientEncPubDigestHex,
     );
     if (slot === undefined) {
       return yield* rejectData({
@@ -112,13 +112,18 @@ export const deleteDekWrapsProgram = Effect.fn("programs-dek.deleteDekWrapsProgr
         recipientUserId: ref.recipientUserId,
       });
     }
-    resolved.push({ ...ref, recipientEncPubHex: slot.recipientEncPubHex });
+    resolved.push({ ...ref, recipientEncPubDigestHex: slot.recipientEncPubDigestHex });
   }
   const audit = yield* AuditStore;
   const now = yield* Clock.currentTimeMillis;
   yield* Effect.sync(() => {
     for (const ref of resolved) {
-      store.write.deleteWrap(environmentId, ref.epoch, ref.recipientUserId, ref.recipientEncPubHex);
+      store.write.deleteWrap(
+        environmentId,
+        ref.epoch,
+        ref.recipientUserId,
+        ref.recipientEncPubDigestHex,
+      );
     }
     audit.appendManySync(
       resolved.map((ref) =>

@@ -392,6 +392,7 @@ const checkKeyReach = Effect.fn("device-add.checkKeyReach")(function* (input: {
   const recipient: DekRecipient = {
     userId: input.context.session.userId,
     encPubHex: input.keys.record.encPubHex,
+    encPubDigestHex: input.keys.encPubDigestHex,
     encKeyPair: input.keys.encKeyPair,
   };
   const issues: KeyReachIssue[] = [];

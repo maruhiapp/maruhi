@@ -40,8 +40,8 @@ function ownDeviceGapsOf(input: {
   const held = new Map<string, Set<number>>();
   for (const row of input.rows) {
     held.set(
-      row.recipientEncPubHex,
-      (held.get(row.recipientEncPubHex) ?? new Set()).add(row.epoch),
+      row.recipientEncPubDigestHex,
+      (held.get(row.recipientEncPubDigestHex) ?? new Set()).add(row.epoch),
     );
   }
   return devicesOf(self).flatMap((device) => {
@@ -51,7 +51,7 @@ function ownDeviceGapsOf(input: {
     ) {
       return [];
     }
-    const epochs = held.get(device.encPubHex);
+    const epochs = held.get(device.encPubDigestHex);
     const missingEpochs = Array.from(
       { length: input.currentEpoch },
       (_, index) => index + 1,

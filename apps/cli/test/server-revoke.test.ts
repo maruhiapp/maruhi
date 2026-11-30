@@ -247,7 +247,7 @@ async function makeRevokeServer(input: {
         environment.deks.push({
           suite: wrap.suite,
           epoch: wrap.epoch,
-          recipientEncPubHex: wrap.recipientEncPubHex,
+          recipientEncPubDigestHex: wrap.recipientEncPubDigestHex,
           encHex: wrap.encHex,
           ciphertextHex: wrap.ciphertextHex,
           signatureHex: wrap.signatureHex,

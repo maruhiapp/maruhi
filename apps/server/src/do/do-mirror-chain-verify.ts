@@ -1,3 +1,6 @@
+import { encPubDigestIndex, type EncPubDigestIndex } from "@maruhi/core";
+import { Effect } from "effect";
+
 import {
   type ChainAnchors,
   checkpointRowsMatchLatest,
@@ -12,6 +15,7 @@ import {
   hasTable,
   malformed,
   MANIFEST_TABLE,
+  MirrorPageRefusedError,
   rowsByKey,
   rowsDiffer,
   stagedRowOf,
@@ -32,9 +36,9 @@ function stagedEnvCount(sql: SqlStorage, table: string, environmentId: string): 
   );
 }
 
-export function verifyChainAnchoredProjections(sql: SqlStorage): void {
+function stagedChainAnchors(sql: SqlStorage): ChainAnchors | null {
   if (!hasTable(sql, stagingOf(CHAIN_TABLE))) {
-    return;
+    return null;
   }
   const anchors = foldChainAnchors(
     sql
@@ -46,16 +50,36 @@ export function verifyChainAnchoredProjections(sql: SqlStorage): void {
         entryHashHex: String(row["entry_hash_hex"]),
       })),
   );
-  if (!anchors.complete) {
+  return anchors.complete ? anchors : null;
+}
+
+export function verifyChainAnchoredProjections(sql: SqlStorage): void {
+  const anchors = stagedChainAnchors(sql);
+  if (anchors === null) {
     return;
   }
   verifyStagedCheckpoints(sql, anchors);
   verifyStagedManifests(sql, anchors);
   verifyStagedTombstones(sql, anchors);
-  verifyStagedWraps(sql, anchors);
   verifyStagedAttestations(sql, anchors);
   verifyAuditAnchoredState(sql, anchors);
 }
+
+export const verifyStagedWraps = Effect.fn("do-mirror.verifyStagedWraps")(function* (
+  sql: SqlStorage,
+): Effect.fn.Return<void, MirrorPageRefusedError> {
+  const anchors = stagedChainAnchors(sql);
+  if (anchors === null) {
+    return;
+  }
+  const sweepDigests = yield* encPubDigestIndex(
+    anchors.addMemberSweeps.map((sweep) => sweep.encPubHex),
+  ).pipe(Effect.mapError(() => malformed()));
+  yield* Effect.try({
+    try: () => checkStagedWraps(sql, anchors, sweepDigests),
+    catch: (error) => (error instanceof MirrorPageRefusedError ? error : malformed()),
+  });
+});
 
 function verifyStagedCheckpoints(sql: SqlStorage, anchors: ChainAnchors): void {
   const staging = stagingOf(CHECKPOINT_TABLE);
@@ -188,9 +212,18 @@ function verifyStagedTombstones(sql: SqlStorage, anchors: ChainAnchors): void {
 
 // fallow-ignore-next-line added-suppression -- deliberate: the checklist's complexity is inherent and reviewed unsplit; the next line states the function's own reason
 // fallow-ignore-next-line complexity -- the wrap preservation and admission checks in one pass; each branch is one refusal condition, and splitting the checklist would obscure it
-function verifyStagedWraps(sql: SqlStorage, anchors: ChainAnchors): void {
+function checkStagedWraps(
+  sql: SqlStorage,
+  anchors: ChainAnchors,
+  sweepDigests: EncPubDigestIndex,
+): void {
   const table = "dek_wraps";
-  const keyColumns = ["environment_id", "epoch", "recipient_user_id", "recipient_enc_pub_hex"];
+  const keyColumns = [
+    "environment_id",
+    "epoch",
+    "recipient_user_id",
+    "recipient_enc_pub_digest_hex",
+  ];
   const staged = rowsByKey(sql, table, true, keyColumns);
   for (const row of staged.values()) {
     const current = epochAt(anchors, String(row["environment_id"]), anchors.headSeq);
@@ -218,7 +251,7 @@ function verifyStagedWraps(sql: SqlStorage, anchors: ChainAnchors): void {
         (sweep) =>
           sweep.seq > liveHeadSeq &&
           sweep.targetUserId === String(live["recipient_user_id"]) &&
-          sweep.encPubHex !== String(live["recipient_enc_pub_hex"]),
+          sweepDigests.get(sweep.encPubHex) !== String(live["recipient_enc_pub_digest_hex"]),
       );
     if (!swept) {
       throw malformed();

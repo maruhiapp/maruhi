@@ -27,6 +27,7 @@ interface VectorDevice {
   readonly label: string;
   readonly key_fingerprint_hex: string;
   readonly enc_pub_hex: string;
+  readonly enc_pub_digest_hex: string;
   readonly sig_pub_hex: string;
   readonly role_cap: string;
   readonly scope: VectorScope;
@@ -42,6 +43,7 @@ interface VectorMember {
 interface VectorGrant {
   readonly server_key_fingerprint_hex: string;
   readonly server_enc_pub_hex: string;
+  readonly server_enc_pub_digest_hex: string;
   readonly scope_environments: readonly string[];
 }
 
@@ -92,6 +94,7 @@ function stateOf(fixture: VectorFixture, reversed: boolean): RecipientState {
       devices.set(device.key_fingerprint_hex, {
         keyFingerprintHex: testKeyFingerprintHex(device.key_fingerprint_hex),
         encPubHex: device.enc_pub_hex,
+        encPubDigestHex: device.enc_pub_digest_hex,
         sigPubHex: device.sig_pub_hex,
         addedSeq: 1,
         roleCap: roleOf(device.role_cap),
@@ -112,6 +115,7 @@ function stateOf(fixture: VectorFixture, reversed: boolean): RecipientState {
     serverGrants.set(fingerprint, {
       serverKeyFingerprintHex: fingerprint,
       serverEncPubHex: grant.server_enc_pub_hex,
+      serverEncPubDigestHex: grant.server_enc_pub_digest_hex,
       grantSeq: 1,
       scopeEnvironmentIds: grant.scope_environments.map(testEnvironmentId),
       leasePolicy: [],

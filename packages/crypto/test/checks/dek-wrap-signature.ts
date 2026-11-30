@@ -24,6 +24,7 @@ interface VectorContext {
   readonly epoch: number;
   readonly recipient_user_id: string;
   readonly recipient_enc_pub_hex: string;
+  readonly recipient_enc_pub_digest_hex: string;
   readonly enc_hex: string;
   readonly ciphertext_hex: string;
   readonly signer_user_id: string;
@@ -36,7 +37,7 @@ function contextOf(v: VectorContext): DekWrapSignatureContext {
     environmentId: testEnvironmentId(v.environment_id),
     epoch: v.epoch,
     recipientUserId: testUserId(v.recipient_user_id),
-    recipientEncPubHex: v.recipient_enc_pub_hex,
+    recipientEncPubDigestHex: v.recipient_enc_pub_digest_hex,
     encHex: v.enc_hex,
     ciphertextHex: v.ciphertext_hex,
     signerUserId: testUserId(v.signer_user_id),
@@ -106,6 +107,17 @@ async function invalidInputChecks(c: Checks): Promise<void> {
       context: { ...contextOf(base), ciphertextHex: base.ciphertext_hex.toUpperCase() },
     },
     { name: "short enc hex", context: { ...contextOf(base), encHex: "ab" } },
+    {
+      name: "full enc key in the digest position",
+      context: { ...contextOf(base), recipientEncPubDigestHex: base.recipient_enc_pub_hex },
+    },
+    {
+      name: "uppercase recipient digest",
+      context: {
+        ...contextOf(base),
+        recipientEncPubDigestHex: base.recipient_enc_pub_digest_hex.toUpperCase(),
+      },
+    },
     { name: "empty suite", context: { ...contextOf(base), suite: "" } },
     { name: "empty signer", context: { ...contextOf(base), signerUserId: testUserId("") } },
   ];

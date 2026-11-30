@@ -298,7 +298,7 @@ describe("maruhi pull", () => {
         environmentId: testEnvironmentId(ENV_ID),
         epoch: 1,
         recipientUserId: fixture.owner.userId,
-        recipientEncPubHex: fixture.owner.encPubHex,
+        recipientEncPubDigestHex: fixture.owner.encPubDigestHex,
         encHex: base.encHex,
         ciphertextHex: base.ciphertextHex,
         signerUserId: fixture.owner.userId,
@@ -310,7 +310,7 @@ describe("maruhi pull", () => {
     }
     const misaddressed = {
       ...base,
-      recipientEncPubHex: fixture.owner.encPubHex,
+      recipientEncPubDigestHex: fixture.owner.encPubDigestHex,
       signatureHex: resigned.value,
     };
     const env = await startEnv([
