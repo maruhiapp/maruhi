@@ -67,7 +67,13 @@ export type {
   WireVariableMetaStatement,
   WireWrappedDek,
 } from "./wire.ts";
-export { distributedWrap, signWrap, verifyWrapSignature, wrapDekTo } from "./wraps.ts";
+export {
+  distributedWrap,
+  encPubDigestHexOf,
+  signWrap,
+  verifyWrapSignature,
+  wrapDekTo,
+} from "./wraps.ts";
 export {
   type BuiltChain,
   hexBytes,

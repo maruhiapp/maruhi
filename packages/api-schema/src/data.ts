@@ -8,7 +8,6 @@ import {
 import { Schema } from "effect";
 
 import {
-  EncPubHex,
   hexString,
   HpkeEncHex,
   KeyFingerprintHex,
@@ -315,7 +314,7 @@ const ServerRecipientFields = {
 const WrappedDekFields = {
   suite: SuiteSchema,
   epoch: PositiveInt,
-  recipientEncPubHex: EncPubHex,
+  recipientEncPubDigestHex: Sha256Hex,
   encHex: HpkeEncHex,
   ciphertextHex: WrappedDekCiphertextHex,
   signatureHex: WrapSignatureHex,
@@ -331,7 +330,7 @@ export type WrappedDek = typeof WrappedDekSchema.Type;
 export const RecipientDekSchema = Schema.Struct({
   suite: SuiteSchema,
   epoch: PositiveInt,
-  recipientEncPubHex: EncPubHex,
+  recipientEncPubDigestHex: Sha256Hex,
   encHex: HpkeEncHex,
   ciphertextHex: WrappedDekCiphertextHex,
   signatureHex: WrapSignatureHex,
@@ -343,7 +342,7 @@ export type RecipientDek = typeof RecipientDekSchema.Type;
 
 const DekWrapRefFields = {
   epoch: PositiveInt,
-  recipientEncPubHex: EncPubHex,
+  recipientEncPubDigestHex: Sha256Hex,
 };
 
 export const DekWrapRefSchema = Schema.Union([

@@ -4,6 +4,7 @@ import {
   computeServerKeyFingerprint,
   computeUserKeyFingerprint,
   computeUserKeyFingerprintFromEncDigest,
+  decodeHex,
   encodeHex,
 } from "@maruhi/crypto";
 import { Effect, Schema } from "effect";
@@ -69,6 +70,18 @@ export function encPubDigestHex(
   encPublicKey: Uint8Array,
 ): Effect.Effect<string, WrappedCryptoError> {
   return cryptoEffect(() => computeEncPublicKeyDigest(encPublicKey)).pipe(Effect.map(encodeHex));
+}
+
+export type EncPubDigestIndex = ReadonlyMap<string, string>;
+
+export function encPubDigestIndex(
+  encPubHexes: Iterable<string>,
+): Effect.Effect<EncPubDigestIndex, WrappedCryptoError> {
+  return Effect.forEach(new Set(encPubHexes), (encPubHex) =>
+    cryptoEffect(() =>
+      computeEncPublicKeyDigest(decodeHex(encPubHex) ?? new Uint8Array(0)),
+    ).pipe(Effect.map((digest) => [encPubHex, encodeHex(digest)] as const)),
+  ).pipe(Effect.map((entries) => new Map(entries)));
 }
 
 export function serverKeyFingerprintHex(

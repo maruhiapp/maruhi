@@ -131,6 +131,11 @@ function memberDeviceChecks(c: Checks, history: ChainHistoryIndex): void {
       memberDevice.sigPubHex === expected.sig_pub_hex,
   );
   c.push(
+    "history: a device carries the SHA-256 digest of its enc key (§3)",
+    memberDevice.encPubHex === expected.enc_pub_hex &&
+      memberDevice.encPubDigestHex === expected.enc_pub_digest_hex,
+  );
+  c.push(
     "history: first key has the structural cap (owner, all) from its add seq",
     memberDevice.roleCap === "owner" &&
       memberDevice.scope.kind === "all" &&

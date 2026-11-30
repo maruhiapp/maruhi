@@ -722,8 +722,7 @@ async function aesGcmDecrypt(keyHex, nonceHex, aadHex, ctHex) {
     check(`dek-wrap-sig: ${v.name} domain embeds suite`, v.domain === `${v.suite}/dek-wrap-sig`);
     check(
       `dek-wrap-sig: ${v.name} signs the SHA-256 digest of the recipient key`,
-      toHex(await sha256Bytes(fromHex(v.recipient_enc_pub_hex))) ===
-        v.recipient_enc_pub_digest_hex,
+      toHex(await sha256Bytes(fromHex(v.recipient_enc_pub_hex))) === v.recipient_enc_pub_digest_hex,
     );
     check(`dek-wrap-sig: ${v.name} signer identity bound`, v.signer_user_id === doc.signer.user_id);
     const ok = await crypto.subtle.verify(
@@ -2040,9 +2039,18 @@ const holdsEncKeyOf = (person, grant) =>
           `recipient-sets ${name}: ${device.label} fingerprint (§3)`,
           fingerprint === device.key_fingerprint_hex,
         );
+        check(
+          `recipient-sets ${name}: ${device.label} enc key digest (§3)`,
+          toHex(await sha256Bytes(fromHex(device.enc_pub_hex))) === device.enc_pub_digest_hex,
+        );
       }
     }
     for (const grant of fixture.server_grants) {
+      check(
+        `recipient-sets ${name}: ${grant.label} server key digest (§3)`,
+        toHex(await sha256Bytes(fromHex(grant.server_enc_pub_hex))) ===
+          grant.server_enc_pub_digest_hex,
+      );
       const fingerprint = (await sha256Bytes(fromHex(grant.server_enc_pub_hex))).slice(0, 16);
       check(
         `recipient-sets ${name}: ${grant.label} fingerprint (§9)`,

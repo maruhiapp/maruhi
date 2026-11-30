@@ -7799,6 +7799,7 @@ def gen_recipient_sets():
             "label": label,
             "server_key_fingerprint_hex": key["fp_hex"],
             "server_enc_pub_hex": key["enc_pub_hex"],
+            "server_enc_pub_digest_hex": hashlib.sha256(bytes.fromhex(key["enc_pub_hex"])).hexdigest(),
             "scope_environments": scope_environments,
         }
 
@@ -7808,6 +7809,7 @@ def gen_recipient_sets():
             "label": label,
             "key_fingerprint_hex": key["fp_hex"],
             "enc_pub_hex": key["enc_pub_hex"],
+            "enc_pub_digest_hex": hashlib.sha256(bytes.fromhex(key["enc_pub_hex"])).hexdigest(),
             "sig_pub_hex": key["sig_pub_hex"],
             "role_cap": role_cap,
             "scope": scope,

@@ -1,4 +1,5 @@
 import {
+  computeEncPublicKeyDigest,
   encodeHex,
   importEncryptionPublicKey,
   importSigningPublicKey,
@@ -25,11 +26,17 @@ export interface WrapRecipient {
   readonly encPubHex: string;
 }
 
+export async function encPubDigestHexOf(encPubHex: string): Promise<string> {
+  return encodeHex(
+    unwrapResult(await computeEncPublicKeyDigest(hexBytes(encPubHex)), "computeEncPublicKeyDigest"),
+  );
+}
+
 export interface UnsignedWrap {
   readonly suite: string;
   readonly epoch: number;
   readonly recipientUserId: string;
-  readonly recipientEncPubHex: string;
+  readonly recipientEncPubDigestHex: string;
   readonly encHex: string;
   readonly ciphertextHex: string;
 }
@@ -50,7 +57,7 @@ export async function signWrap<const T extends UnsignedWrap>(
         environmentId: testEnvironmentId(environmentId),
         epoch: unsigned.epoch,
         recipientUserId: testUserId(unsigned.recipientUserId),
-        recipientEncPubHex: unsigned.recipientEncPubHex,
+        recipientEncPubDigestHex: unsigned.recipientEncPubDigestHex,
         encHex: unsigned.encHex,
         ciphertextHex: unsigned.ciphertextHex,
         signerUserId: signer.userId,
@@ -93,7 +100,7 @@ export async function wrapDekTo(input: {
     epoch: input.epoch,
     recipientClass: input.recipientClass ?? "member",
     recipientUserId: input.recipient.userId,
-    recipientEncPubHex: input.recipient.encPubHex,
+    recipientEncPubDigestHex: await encPubDigestHexOf(input.recipient.encPubHex),
     encHex: encodeHex(wrapped.enc),
     ciphertextHex: encodeHex(wrapped.ciphertext),
   });
@@ -106,7 +113,7 @@ function distributedWrapOf(
   return {
     suite: wrap.suite,
     epoch: wrap.epoch,
-    recipientEncPubHex: wrap.recipientEncPubHex,
+    recipientEncPubDigestHex: wrap.recipientEncPubDigestHex,
     encHex: wrap.encHex,
     ciphertextHex: wrap.ciphertextHex,
     signatureHex: wrap.signatureHex,
@@ -146,7 +153,7 @@ export async function verifyWrapSignature(input: {
       environmentId: testEnvironmentId(input.environmentId),
       epoch: input.wrap.epoch,
       recipientUserId: testUserId(input.recipient.userId),
-      recipientEncPubHex: input.recipient.encPubHex,
+      recipientEncPubDigestHex: await encPubDigestHexOf(input.recipient.encPubHex),
       encHex: input.wrap.encHex,
       ciphertextHex: input.wrap.ciphertextHex,
       signerUserId: input.signer.userId,

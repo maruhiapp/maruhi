@@ -35,6 +35,8 @@ export {
   decodeProviderUserId,
   decodeUserId,
   encPubDigestHex,
+  encPubDigestIndex,
+  type EncPubDigestIndex,
   isKeyFingerprintHex,
   type KeyFingerprintHex,
   KeyFingerprintHexSchema,
