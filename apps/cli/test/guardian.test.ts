@@ -83,10 +83,8 @@ function createHandler(record: (body: CreateBody) => void): MockHandler {
 
 function recordOf(user: GeneratedIdentity): StoredMasterKey {
   return {
-    suite: "maruhi/v1",
-    encPubHex: user.encPubHex,
+    suite: "maruhi/v2",
     encSkHex: Redacted.make(user.encSkHex),
-    sigPubHex: user.sigPubHex,
     sigSkSeedHex: Redacted.make(user.sigSkSeedHex),
     ...(user === reserve ? { kind: "reserve" as const } : {}),
   };
@@ -107,7 +105,7 @@ async function recoveryHandler(): Promise<{ handler: MockHandler; code: string }
   const handler = onEndpoint("auth.recoveryGet", () => ({
     status: 200,
     json: {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       nonceHex: Buffer.from(wrapped.value.nonce).toString("hex"),
       ciphertextHex: Buffer.from(wrapped.value.ciphertext).toString("hex"),
       updatedAtMs: 1754006400000,

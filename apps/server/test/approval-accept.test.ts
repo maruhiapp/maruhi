@@ -148,7 +148,7 @@ async function submitAttestation(attesterUserId: string): Promise<void> {
   if (!pair.ok) throw new Error("key import failed");
   const signed = await signHeadAttestation({
     context: {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       projectId: testProjectId(projectId),
       attesterUserId: testUserId(attesterUserId),
       chainHeadHashHex: fixture.head.hashHex,
@@ -158,7 +158,7 @@ async function submitAttestation(attesterUserId: string): Promise<void> {
   });
   if (!signed.ok) throw new Error("attestation signing failed");
   const response = await requestJson("PUT", "/head-attestation", token(attesterUserId), {
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     chainHeadHashHex: fixture.head.hashHex,
     chainHeadSeq: fixture.head.seq,
     signatureHex: signed.value,

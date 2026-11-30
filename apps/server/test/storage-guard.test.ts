@@ -185,14 +185,14 @@ const STORAGE_REJECTION: DataRejection = {
 };
 
 const dummyValueInput = (version: number) =>
-  toValueInput({ ...unsignedPayload(aadFor(1, version)), suite: "maruhi/v1" });
+  toValueInput({ ...unsignedPayload(aadFor(1, version)), suite: "maruhi/v2" });
 const dummyVariableStatement = (variableId: string, name: string) =>
-  toMetaStatementInput({ ...unsignedVariableStatement(variableId, name), suite: "maruhi/v1" });
+  toMetaStatementInput({ ...unsignedVariableStatement(variableId, name), suite: "maruhi/v2" });
 const dummyManifest = () =>
   toManifestInput({ ...unsignedManifest(), environmentId: testEnvironmentId(ENV) });
 const dummyEnvStatement = (name: string, status: "active" = "active") =>
   toMetaStatementInput({
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     name,
     status,
     metaVersion: 2,
@@ -202,12 +202,12 @@ const dummyEnvStatement = (name: string, status: "active" = "active") =>
     signatureHex: "00".repeat(64),
   });
 const dummyWrap = {
-  suite: "maruhi/v1" as const,
+  suite: "maruhi/v2" as const,
   epoch: 1,
   recipientClass: "member" as const,
   recipientUserId: STRANGER,
-  recipientEncPubHex: "ab".repeat(32),
-  encHex: "cd".repeat(32),
+  recipientEncPubHex: "ab".repeat(1216),
+  encHex: "cd".repeat(1120),
   ciphertextHex: "ef".repeat(48),
   signatureHex: "00".repeat(64),
 };
@@ -284,7 +284,7 @@ describe("acceptance-path wiring â€” a DO at or above the rejection threshold (Â
       op: "add_member",
       payload: {
         targetUserId: STRANGER,
-        encPubHex: "ab".repeat(32),
+        encPubHex: "ab".repeat(1216),
         sigPubHex: "cd".repeat(32),
         role: "member",
         scopeKind: "all",
@@ -294,7 +294,7 @@ describe("acceptance-path wiring â€” a DO at or above the rejection threshold (Â
     const grantServer = await signedEntry({
       op: "grant_server",
       payload: {
-        serverEncPubHex: "ab".repeat(32),
+        serverEncPubHex: "ab".repeat(1216),
         serverKeyFingerprintHex: testKeyFingerprintHex("cd".repeat(16)),
         scopeEnvironmentIds: [testEnvironmentId(ENV)],
         leasePolicy: [],
@@ -470,7 +470,7 @@ describe("acceptance-path wiring â€” a DO at or above the rejection threshold (Â
       op: "add_member" as const,
       payload: {
         targetUserId: STRANGER,
-        encPubHex: "ab".repeat(32),
+        encPubHex: "ab".repeat(1216),
         sigPubHex: "cd".repeat(32),
         role: "member" as const,
         scopeKind: "all" as const,
@@ -494,7 +494,7 @@ describe("acceptance-path wiring â€” a DO at or above the rejection threshold (Â
         inner: {
           op: "grant_server",
           payload: {
-            serverEncPubHex: "ab".repeat(32),
+            serverEncPubHex: "ab".repeat(1216),
             serverKeyFingerprintHex: testKeyFingerprintHex("cd".repeat(16)),
             scopeEnvironmentIds: [],
             leasePolicy: [],
@@ -651,7 +651,7 @@ describe("acceptance-path wiring â€” a DO at or above the rejection threshold (Â
                   epoch: 7,
                   recipientClass: "member",
                   recipientUserId: STRANGER,
-                  recipientEncPubHex: "ab".repeat(32),
+                  recipientEncPubHex: "ab".repeat(1216),
                 },
               ],
               cache,
@@ -692,7 +692,7 @@ describe("acceptance-path wiring â€” a DO at or above the rejection threshold (Â
             putHeadAttestationProgram(
               OWNER,
               {
-                suite: "maruhi/v1",
+                suite: "maruhi/v2",
                 chainHeadHashHex: fixture.head.hashHex,
                 chainHeadSeq: fixture.head.seq,
                 signatureHex: "00".repeat(64),
@@ -717,7 +717,7 @@ describe("acceptance-path wiring â€” a DO at or above the rejection threshold (Â
 });
 
 describe("sealed value proposals (Â§12-8 / Â§14-5 â€” the mint is a growth surface, the closing paths are bounded)", () => {
-  const ephemeralPubHex = "ab".repeat(32);
+  const ephemeralPubHex = "ab".repeat(1216);
   const writers = [OWNER, MEMBER].map((userId) => ({
     userId,
     encPubHex: vectorKeyOf(userId).enc_pub_hex,
@@ -734,7 +734,7 @@ describe("sealed value proposals (Â§12-8 / Â§14-5 â€” the mint is a growth surfa
         wraps: writers.map((writer) => ({
           recipientUserId: writer.userId,
           recipientEncPubHex: writer.encPubHex,
-          encHex: "cd".repeat(32),
+          encHex: "cd".repeat(1120),
           ciphertextHex: "ef".repeat(48),
         })),
       },

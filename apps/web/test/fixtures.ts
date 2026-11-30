@@ -22,6 +22,7 @@ import type {
 export const PROJECT_1 = testProjectId("ab".repeat(32));
 export const PROJECT_2 = testProjectId("cd".repeat(32));
 const HEX64 = "12".repeat(32);
+const ENC_PUB = "12".repeat(1216);
 const USER_E2E = testUserId("user_e2e");
 const USER_COLLEAGUE = testUserId("user_colleague");
 const USER_GHOST = testUserId("user_ghost");
@@ -35,8 +36,8 @@ const ROW_ID_2 = "9a".repeat(16);
 const ROW_ID_3 = "bc".repeat(16);
 const ROW_ID_4 = "de".repeat(16);
 export const FP_D2 = testKeyFingerprintHex("d2".repeat(16));
-const KEYS_D2 = { encPubHex: "a2".repeat(32), sigPubHex: "b2".repeat(32) };
-const KEYS_R = { encPubHex: "ae".repeat(32), sigPubHex: "be".repeat(32) };
+const KEYS_D2 = { encPubHex: "a2".repeat(1216), sigPubHex: "b2".repeat(32) };
+const KEYS_R = { encPubHex: "ae".repeat(1216), sigPubHex: "be".repeat(32) };
 
 export const meFixture: Me = { userId: USER_E2E, orgs: [] };
 
@@ -60,17 +61,17 @@ export const chainFixture: ChainSnapshot = {
   headHashHex: HEX64,
   entries: [
     {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       seq: 1,
       prevHashHex: "00".repeat(32),
       actor: { userId: USER_E2E, keyFingerprintHex: FP },
       timestampMs: 1_756_000_000_000,
       signatureHex: SIG,
       op: "genesis",
-      payload: { encPubHex: HEX64, sigPubHex: HEX64 },
+      payload: { encPubHex: ENC_PUB, sigPubHex: HEX64 },
     },
     {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       seq: 2,
       prevHashHex: HEX64,
       actor: { userId: USER_E2E, keyFingerprintHex: FP },
@@ -79,7 +80,7 @@ export const chainFixture: ChainSnapshot = {
       op: "add_member",
       payload: {
         targetUserId: USER_COLLEAGUE,
-        encPubHex: HEX64,
+        encPubHex: ENC_PUB,
         sigPubHex: HEX64,
         role: "reader",
         scopeKind: "all",
@@ -87,7 +88,7 @@ export const chainFixture: ChainSnapshot = {
       },
     },
     {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       seq: 3,
       prevHashHex: HEX64,
       actor: { userId: USER_E2E, keyFingerprintHex: FP },
@@ -102,7 +103,7 @@ export const chainFixture: ChainSnapshot = {
       },
     },
     {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       seq: 4,
       prevHashHex: HEX64,
       actor: { userId: USER_E2E, keyFingerprintHex: FP_D2 },
@@ -112,7 +113,7 @@ export const chainFixture: ChainSnapshot = {
       payload: { ...KEYS_R, roleCap: "owner", scopeKind: "all", scopeEnvironmentIds: [] },
     },
     {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       seq: 5,
       prevHashHex: HEX64,
       actor: { userId: USER_E2E, keyFingerprintHex: FP },
@@ -131,7 +132,7 @@ export const chainWithUnreadableEntry: ChainSnapshot = {
   entries: [
     ...chainFixture.entries,
     {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       seq: 6,
       prevHashHex: HEX64,
       actor: { userId: USER_E2E, keyFingerprintHex: FP },
@@ -144,7 +145,7 @@ export const chainWithUnreadableEntry: ChainSnapshot = {
 };
 
 const environmentStatement = {
-  suite: "maruhi/v1",
+  suite: "maruhi/v2",
   environmentId: ENV_PRODUCTION,
   name: "production",
   chainHeadHashHex: HEX64,
@@ -177,7 +178,7 @@ export const metadataPullFixture: EnvironmentMetadataPull = {
   ],
   deletedVariables: [],
   manifest: {
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     environmentId: ENV_PRODUCTION,
     epoch: 1,
     manifestVersion: 1,
@@ -281,7 +282,7 @@ const PAST_MS = 1_700_000_000_000;
 
 const acceptanceFixture = {
   inviteeUserId: USER_COLLEAGUE,
-  inviteeEncPubHex: HEX64,
+  inviteeEncPubHex: ENC_PUB,
   inviteeSigPubHex: HEX64,
   signatureHex: SIG,
   linkSignatureHex: SIG,
@@ -377,7 +378,7 @@ export const devicesFixture: DeviceList = {
   devices: [
     {
       keyFingerprintHex: FP,
-      encPubHex: HEX64,
+      encPubHex: ENC_PUB,
       sigPubHex: HEX64,
       label: "macbook",
       tokenId: "tok-active",

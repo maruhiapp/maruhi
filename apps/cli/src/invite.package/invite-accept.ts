@@ -4,11 +4,9 @@ import {
   InviteNotFoundError,
   InviteSignatureInvalidError,
 } from "@maruhi/api-schema";
-import { cryptoEffect, type ProjectId } from "@maruhi/core";
+import { cryptoEffect, type ProjectId, userKeyFingerprintHexFromEncDigest } from "@maruhi/core";
 import {
-  computeUserKeyFingerprint,
   decodeHex,
-  encodeHex,
   type InviteAcceptSignatureContext,
   signInviteAccept,
   signInviteLink,
@@ -50,15 +48,14 @@ interface InviteAcceptSummary {
 const inviterFingerprintOf = Effect.fn("invite-accept.inviterFingerprintOf")(function* (
   link: InviteLinkData,
 ): Effect.fn.Return<string, CliError> {
-  const enc = decodeHex(link.inviterEncPubHex);
+  const encDigest = decodeHex(link.inviterEncPubDigestHex);
   const sig = decodeHex(link.inviterSigPubHex);
-  if (enc === null || sig === null) {
+  if (encDigest === null || sig === null) {
     return yield* Effect.fail(cliError("The link's inviter keys (ie= / is=) are malformed"));
   }
-  const fingerprint = yield* cryptoEffect(() => computeUserKeyFingerprint(enc, sig)).pipe(
+  return yield* userKeyFingerprintHexFromEncDigest(encDigest, sig).pipe(
     Effect.mapError(() => cliError("The link's inviter keys (ie= / is=) are malformed")),
   );
-  return encodeHex(fingerprint);
 });
 
 const verifyLinkIssuanceWith = Effect.fn("invite-accept.verifyLinkIssuanceWith")(function* (
@@ -76,7 +73,7 @@ const verifyLinkIssuanceWith = Effect.fn("invite-accept.verifyLinkIssuanceWith")
         headSeq: link.headSeq,
         role: link.role,
         inviterUserId: link.inviterUserId,
-        inviterEncPubHex: link.inviterEncPubHex,
+        inviterEncPubDigestHex: link.inviterEncPubDigestHex,
         inviterSigPubHex: link.inviterSigPubHex,
         scopeKind: link.scopeKind,
         scopeEnvironmentIds: link.scopeEnvironmentIds,
@@ -456,6 +453,7 @@ const pinAnchorAfterAccept = Effect.fn("invite-accept.pinAnchorAfterAccept")(fun
       headHashHex: link.headHashHex,
       inviterUserId: link.inviterUserId,
       inviterKeyFingerprintHex: inviterFingerprintHex,
+      inviterEncPubDigestHex: link.inviterEncPubDigestHex,
       inviterSigPubHex: link.inviterSigPubHex,
       verifiedAtSeq: null,
     })

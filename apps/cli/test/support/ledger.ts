@@ -1,18 +1,21 @@
 import { wrapMasterSecret } from "@maruhi/crypto";
 import type { GeneratedIdentity } from "@maruhi/test-kit";
 import { testUserId } from "@maruhi/test-kit";
-import { Redacted } from "effect";
+import { Effect, Redacted } from "effect";
 
-import { serializeStoredMasterKey, type StoredMasterKey } from "../../src/keychain.ts";
+import {
+  type MasterKeyRecord,
+  serializeStoredMasterKey,
+  type StoredMasterKey,
+} from "../../src/keychain.ts";
 import { formatRecoveryCode } from "../../src/reserve.package/recovery-code.ts";
+import { importMasterKeys } from "../../src/session.ts";
 import { type MockHandler, onEndpoint } from "./server.ts";
 
 export function storedMasterRecord(user: GeneratedIdentity): StoredMasterKey {
   return {
-    suite: "maruhi/v1",
-    encPubHex: user.encPubHex,
+    suite: "maruhi/v2",
     encSkHex: Redacted.make(user.encSkHex),
-    sigPubHex: user.sigPubHex,
     sigSkSeedHex: Redacted.make(user.sigSkSeedHex),
   };
 }
@@ -37,11 +40,16 @@ export async function ledgerHandlerFor(
   const handler = onEndpoint("auth.recoveryGet", () => ({
     status: 200,
     json: {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       nonceHex: Buffer.from(wrapped.value.nonce).toString("hex"),
       ciphertextHex: Buffer.from(wrapped.value.ciphertext).toString("hex"),
       updatedAtMs: 1754006400000,
     },
   }));
   return { handler, code: Redacted.value(formatRecoveryCode(Redacted.make(secret))) };
+}
+
+export async function loadedRecord(record: StoredMasterKey): Promise<MasterKeyRecord> {
+  const keys = await Effect.runPromise(importMasterKeys(record));
+  return keys.record;
 }

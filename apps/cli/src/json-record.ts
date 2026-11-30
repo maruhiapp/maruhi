@@ -2,7 +2,7 @@ import { dirname } from "node:path";
 
 import * as BunFileSystem from "@effect/platform-bun/BunFileSystem";
 import { decodeProjectId, isProjectId, type ProjectId, EnvironmentIdSchema } from "@maruhi/core";
-import { MAX_SCOPE_ENVIRONMENTS } from "@maruhi/crypto";
+import { ENC_PUBLIC_KEY_BYTES, MAX_SCOPE_ENVIRONMENTS } from "@maruhi/crypto";
 import { Effect, FileSystem, type PlatformError, Result, Schema } from "effect";
 
 import { cliError, type CliError } from "./errors.ts";
@@ -54,6 +54,10 @@ export const PositiveInt = Schema.Number.check(
 export const Hex32 = Schema.String.check(Schema.isPattern(/^[0-9a-f]{32}$/));
 
 export const Hex64 = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/));
+
+export const EncPubHex = Schema.String.check(
+  Schema.isPattern(new RegExp(`^[0-9a-f]{${ENC_PUBLIC_KEY_BYTES * 2}}$`)),
+);
 
 export const ScopeEnvironmentIds = Schema.Array(EnvironmentIdSchema).check(
   Schema.makeFilter(

@@ -129,7 +129,7 @@ async function nextVariableStatement(input: {
   const last = varStatements.get(input.variableId);
   if (last === undefined) throw new Error(`no recorded statement for ${input.variableId}`);
   const statement = await signMetaStatement(identityOf(input.authorUserId), projectId, {
-    suite: "maruhi/v1" as const,
+    suite: "maruhi/v2" as const,
     environmentId: ENV,
     variableId: input.variableId,
     name: input.name,
@@ -267,7 +267,7 @@ describe("chain mirror (§3.4)", () => {
   });
 
   it("mirrors grant_server / revoke_server with the server key fingerprint (the §4.1 Q6 input)", async () => {
-    const serverEncPubHex = "ab".repeat(32);
+    const serverEncPubHex = "ab".repeat(1216);
     const fpResult = await computeServerKeyFingerprint(hexBytes(serverEncPubHex));
     if (!fpResult.ok) throw new Error("fingerprint failed");
     const serverKeyFingerprintHex = testKeyFingerprintHex(encodeHex(fpResult.value));
@@ -597,7 +597,7 @@ describe("data events (§3.3) and gapless seq (§5.1)", () => {
       head: fixture.head,
     });
     const sessionManifest = await signManifest(identityOf(MEMBER), projectId, {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       environmentId: "env-audit-0002",
       epoch: 1,
       manifestVersion: 1,

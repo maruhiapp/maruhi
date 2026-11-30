@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
 import { Aes256Gcm, CipherSuite, HkdfSha256 } from "@hpke/core";
-import { DhkemX25519HkdfSha256 } from "@hpke/dhkem-x25519";
+import { XWing } from "@hpke/hybridkem-x-wing";
 
 function lpEncode(fields) {
   const parts = [];
@@ -58,18 +58,19 @@ function base32Encode(bytes) {
 const group4 = (s) => (s.match(/.{1,4}/g) ?? []).join("-");
 
 const suite = new CipherSuite({
-  kem: new DhkemX25519HkdfSha256(),
+  kem: new XWing(),
   kdf: new HkdfSha256(),
   aead: new Aes256Gcm(),
 });
 const emptyAad = new Uint8Array(0);
 
-async function deriveKeyPair(ikm) {
-  const kp = await suite.kem.deriveKeyPair(ikm.slice().buffer);
+async function keyPairFromSeed(seed) {
+  const kp = await suite.kem.generateKeyPairDerand(seed.slice());
+  const sk = new Uint8Array(await suite.kem.serializePrivateKey(kp.privateKey));
+  if (hex(sk) !== hex(seed)) throw new Error("X-Wing private key must serialize as its seed");
   return {
-    ikm_hex: hex(ikm),
     pk_hex: hex(new Uint8Array(await suite.kem.serializePublicKey(kp.publicKey))),
-    sk_hex: hex(new Uint8Array(await suite.kem.serializePrivateKey(kp.privateKey))),
+    sk_hex: hex(sk),
   };
 }
 
@@ -119,11 +120,11 @@ const recoveryBase = recoveryDoc.vectors[0];
 const userId = recoveryBase.user_id;
 const blob = fromHex(recoveryBase.master_secret_blob_hex);
 
-const MASTER_WRAP_DOMAIN = "maruhi/v1/master-wrap";
-const PASSKEY_HKDF_INFO = "maruhi/v1/passkey-prf";
-const GUARDIAN_WRAP_DOMAIN = "maruhi/v1/guardian-wrap";
-const HANDOFF_WRAP_DOMAIN = "maruhi/v1/handoff-wrap";
-const HANDOFF_ID_DOMAIN = "maruhi/v1/handoff-id";
+const MASTER_WRAP_DOMAIN = "maruhi/v2/master-wrap";
+const PASSKEY_HKDF_INFO = "maruhi/v2/passkey-prf";
+const GUARDIAN_WRAP_DOMAIN = "maruhi/v2/guardian-wrap";
+const HANDOFF_WRAP_DOMAIN = "maruhi/v2/handoff-wrap";
+const HANDOFF_ID_DOMAIN = "maruhi/v2/handoff-id";
 
 const masterAad = (kind, wrapRef, mode) =>
   lpEncode([MASTER_WRAP_DOMAIN, userId, kind, wrapRef, mode]);
@@ -144,9 +145,9 @@ const passkeyAad = masterAad("passkey-prf", passkeyWrapId, "");
 const passkeyCt = await aesGcmEncrypt(passkeyKek, passkeyNonce, passkeyAad, blob);
 
 const guardianKeys = {
-  "user-member-0002": await deriveKeyPair(pat(0x71, 32)),
-  "user-admin-0003": await deriveKeyPair(pat(0x72, 32)),
-  "user-guardian-0004": await deriveKeyPair(pat(0x73, 32)),
+  "user-member-0002": await keyPairFromSeed(pat(0x71, 32)),
+  "user-admin-0003": await keyPairFromSeed(pat(0x72, 32)),
+  "user-guardian-0004": await keyPairFromSeed(pat(0x73, 32)),
 };
 
 const any2 = {
@@ -179,7 +180,7 @@ async function sealShares(group, ekmPrefix) {
     const guardianUserId = group.guardians[i];
     const shareIndex = i + 1;
     const info = guardianInfo(group.group_id, group.mode, shareIndex, guardianUserId);
-    const ekm = pat(ekmPrefix + i, 32);
+    const ekm = pat(ekmPrefix + i, 64);
     const sealed = await seal(guardianKeys[guardianUserId].pk_hex, info, group.shares[i], ekm);
     out.push({
       share_index: shareIndex,
@@ -187,7 +188,7 @@ async function sealShares(group, ekmPrefix) {
       guardian_enc_pub_hex: guardianKeys[guardianUserId].pk_hex,
       share_hex: hex(group.shares[i]),
       info_hex: hex(info),
-      ikmE_hex: hex(ekm),
+      ekm_hex: hex(ekm),
       aad_hex: "",
       ...sealed,
     });
@@ -197,24 +198,24 @@ async function sealShares(group, ekmPrefix) {
 any2.sealed = await sealShares(any2, 0x91);
 all3.sealed = await sealShares(all3, 0x93);
 
-const ephemeral = await deriveKeyPair(pat(0xd1, 32));
-const otherEphemeral = await deriveKeyPair(pat(0xd2, 32));
+const ephemeral = await keyPairFromSeed(pat(0xd1, 32));
+const otherEphemeral = await keyPairFromSeed(pat(0xd2, 32));
 const requestIdOf = async (pkHex) => hex(await sha256(lpEncode([HANDOFF_ID_DOMAIN, pkHex])));
 const requestId = await requestIdOf(ephemeral.pk_hex);
 const otherRequestId = await requestIdOf(otherEphemeral.pk_hex);
-const codeOf = async (pkHex) => {
-  const pk = fromHex(pkHex);
-  const checksum = (await sha256(pk)).slice(0, 4);
+const codeOf = async (requestIdHex) => {
+  const digest = fromHex(requestIdHex);
+  const checksum = (await sha256(digest)).slice(0, 4);
   const payload = new Uint8Array(36);
-  payload.set(pk, 0);
+  payload.set(digest, 0);
   payload.set(checksum, 32);
   const symbols = base32Encode(payload);
   return { checksum_hex: hex(checksum), symbols, display: group4(symbols) };
 };
-const code = await codeOf(ephemeral.pk_hex);
+const code = await codeOf(requestId);
 
 const guardianApprovalInfo = handoffInfo(requestId, all3.group_id, 1, "user-member-0002");
-const guardianApprovalEkm = pat(0x96, 32);
+const guardianApprovalEkm = pat(0x96, 64);
 const guardianApproval = await seal(
   ephemeral.pk_hex,
   guardianApprovalInfo,
@@ -230,7 +231,7 @@ const badPaddingSymbols = `${code.symbols.slice(0, 57)}${B32[(lastValue + 1) % 3
 
 const vector = {
   description:
-    'CRYPTO_SPEC §8 (0.9-draft / KL3. Revised into the reserve key wrap ledger at 0.12-draft / DK — regenerated with the old-device handoff route [kind = "device" / source = "device"] removed; the byte strings of the other cases are unchanged): wraps B = the reserve key blob (identical to recovery-wrap.json\'s master_secret_blob_hex) for recipient classes S (passkey-prf: HKDF + AES-256-GCM) / G (guardian: random KEK + AES-256-GCM; segments are HPKE Seals) / H (handoff: a guardian\'s approval — an HPKE Seal to the ephemeral key E). AES-GCM uses WebCrypto; Seal is pinned by hpke-js ekm derandomize (the panva implementation is verified in the Open direction + roundtrip). recovery-wrap.json (the recovery-code row) stays byte-compatible and unchanged',
+    'CRYPTO_SPEC §8 (0.9-draft / KL3. Revised into the reserve key wrap ledger at 0.12-draft / DK — regenerated with the old-device handoff route [kind = "device" / source = "device"] removed; the byte strings of the other cases are unchanged): wraps B = the reserve key blob (identical to recovery-wrap.json\'s master_secret_blob_hex) for recipient classes S (passkey-prf: HKDF + AES-256-GCM) / G (guardian: random KEK + AES-256-GCM; segments are HPKE Seals) / H (handoff: a guardian\'s approval — an HPKE Seal to the ephemeral key E). AES-GCM uses WebCrypto; Seal is pinned by hpke-js (@hpke/hybridkem-x-wing, X-Wing) with a fixed 64-byte ekm (the panva implementation is verified in the Open direction + roundtrip). recovery-wrap.json (the recovery-code row) stays byte-compatible and unchanged',
   provenance_note:
     "user_id and B are inherited from recovery-wrap.json's basic. Expresses in real data that the ledger = the set of per-recipient wraps over the same B (the reserve-key blob since 2026-09-20 DK). kind in {passkey-prf, guardian}; handoff approvers are guardians only (the handoff-device old-device route and the kind = device relabeling negatives were removed at DK — README convention 28)",
   master_wrap_aad_fields_order: ["domain", "user_id", "kind", "wrap_ref", "mode"],
@@ -257,18 +258,16 @@ const vector = {
     Object.entries(guardianKeys).map(([id, k]) => [
       id,
       {
-        ikm_hex: k.ikm_hex,
         sk_hex: k.sk_hex,
         pk_hex: k.pk_hex,
-        note: "The guardian's master enc key (the same key that receives DEK wraps). Deterministic generation via DeriveKeyPair(ikm)",
+        note: "The guardian's device enc key (the same key that receives DEK wraps). sk_hex is its 32-byte X-Wing seed; pk_hex (1216 bytes) is computed from it",
       },
     ]),
   ),
   ephemeral_keypair: {
-    ikm_hex: ephemeral.ikm_hex,
     sk_hex: ephemeral.sk_hex,
     pk_hex: ephemeral.pk_hex,
-    note: "The requester's (the device restoring the reserve key) ephemeral X25519 key E. Fixed via DeriveKeyPair(ikm) for vector determinism, but in production it is randomly generated each time and discarded with the requester process (§8.4)",
+    note: "The requester's (the device restoring the reserve key) ephemeral X-Wing key E; sk_hex is its 32-byte seed. Fixed for vector determinism, but in production it is randomly generated each time and discarded with the requester process (§8.4)",
   },
   passkey: {
     hkdf: { salt: "", info_utf8: PASSKEY_HKDF_INFO, length: 32 },
@@ -280,14 +279,13 @@ const vector = {
     request_id_lp_hex: hex(lpEncode([HANDOFF_ID_DOMAIN, ephemeral.pk_hex])),
     request_id_hex: requestId,
     code: {
-      payload_hex: `${ephemeral.pk_hex}${code.checksum_hex}`,
+      payload_hex: `${requestId}${code.checksum_hex}`,
       checksum_hex: code.checksum_hex,
       symbols: code.symbols,
       display: code.display,
-      note: "handoff code = Base32 (RFC 4648 alphabet, no padding) (E_pub 32 B || SHA-256(E_pub)[:4]) = 58 symbols (the trailing 2 bits are zero padding). Display is groups of 4 characters separated by hyphens. Input tolerates lowercase, hyphens, and whitespace; non-alphabet, wrong length, checksum mismatch, or non-zero padding is rejected",
+      note: "handoff code = Base32 (RFC 4648 alphabet, no padding) (D 32 B || SHA-256(D)[:4]) = 58 symbols (the trailing 2 bits are zero padding), where D is request_id's raw digest (§8.4 — maruhi/v2: the code carries D, not E.pub; the server relays E.pub and the approver recomputes D from it before sealing). Display is groups of 4 characters separated by hyphens. Input tolerates lowercase, hyphens, and whitespace; non-alphabet, wrong length, checksum mismatch, or non-zero padding is rejected",
     },
     other_ephemeral: {
-      ikm_hex: otherEphemeral.ikm_hex,
       pk_hex: otherEphemeral.pk_hex,
       request_id_hex: otherRequestId,
       note: "A different request (a different ephemeral key). Material for transplant-request-id",
@@ -343,7 +341,7 @@ const vector = {
       request_id_hex: requestId,
       value_hex: hex(all3.shares[0]),
       info_hex: hex(guardianApprovalInfo),
-      ikmE_hex: hex(guardianApprovalEkm),
+      ekm_hex: hex(guardianApprovalEkm),
       aad_hex: "",
       enc_hex: guardianApproval.enc_hex,
       ciphertext_hex: guardianApproval.ciphertext_hex,
@@ -407,7 +405,7 @@ const vector = {
       name: "suite-mismatch",
       base: "passkey-prf-basic",
       decrypt_aad_hex: hex(
-        lpEncode(["maruhi/v2/master-wrap", userId, "passkey-prf", passkeyWrapId, ""]),
+        lpEncode(["maruhi/v1/master-wrap", userId, "passkey-prf", passkeyWrapId, ""]),
       ),
       must_fail: true,
       note: "An AAD with the suite portion of the domain string changed fails decryption (suite binding is carried by the domain string)",
@@ -477,7 +475,7 @@ const vector = {
       base: "handoff-guardian-share",
       code_symbols: badChecksumSymbols,
       must_fail: true,
-      note: "A code one symbol off is rejected on checksum mismatch (not silently interpreted as a different public key)",
+      note: "A code one symbol off is rejected on checksum mismatch (not silently interpreted as a different request)",
     },
     {
       name: "handoff-code-bad-padding",
@@ -492,6 +490,15 @@ const vector = {
       code_symbols: code.symbols.slice(0, 57),
       must_fail: true,
       note: "Anything other than 58 symbols is rejected",
+    },
+    {
+      name: "handoff-swapped-ephemeral-pub",
+      base: "handoff-guardian-share",
+      kind: "relay",
+      code_symbols: code.symbols,
+      served_ephemeral_pub_hex: otherEphemeral.pk_hex,
+      must_fail: true,
+      note: "The server relays another key in place of the requester's E.pub. The approver recomputes request_id from the served key, finds it differs from the D the carried code holds, and refuses before any Seal (§8.4 / §8.5)",
     },
     {
       name: "handoff-request-id-other-key",

@@ -201,7 +201,7 @@ describe("maruhi mirror sync / status / mark / promote (PF2)", () => {
         githubClientId: "dummy",
         signupPolicy: "open",
         serverKeyFingerprintHex: fingerprint,
-        serverEncPubHex: "11".repeat(32),
+        serverEncPubHex: "11".repeat(1216),
       },
     });
     const state = mirrorState(false);
@@ -720,7 +720,7 @@ describe("maruhi mirror sync / status / mark / promote (PF2)", () => {
         githubClientId: "dummy",
         signupPolicy: "open",
         serverKeyFingerprintHex: fingerprint,
-        serverEncPubHex: "11".repeat(32),
+        serverEncPubHex: "11".repeat(1216),
       },
     });
     const aliasState = mirrorState(false);
@@ -1189,7 +1189,7 @@ describe("maruhi mirror promote's key follow-ups (PF2)", () => {
     const granted = await buildChain([
       { actor: owner, operation: genesisOp(owner) },
       { actor: owner, operation: createEnvironmentOp(ENV_ID, new Uint8Array(32).fill(7)) },
-      { actor: owner, operation: await grantServerOp([ENV_ID], [], "5a".repeat(32)) },
+      { actor: owner, operation: await grantServerOp([ENV_ID], [], "5a".repeat(1216)) },
     ]);
     expect(granted.projectId).toBe(built.projectId);
     const state = mirrorState(false);

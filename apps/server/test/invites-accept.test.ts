@@ -362,7 +362,7 @@ describe("invite list / revoke", () => {
         headSeq: issuance.headSeq,
         role: listed.role,
         inviterUserId: OWNER,
-        inviterEncPubHex: owner.encPubHex,
+        inviterEncPubDigestHex: owner.encPubDigestHex,
         inviterSigPubHex: owner.sigPubHex,
         scopeKind: listed.scopeKind,
         scopeEnvironmentIds: listed.scopeEnvironmentIds.map(testEnvironmentId),

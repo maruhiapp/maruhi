@@ -34,6 +34,7 @@ export {
   decodeKeyFingerprintHex,
   decodeProviderUserId,
   decodeUserId,
+  encPubDigestHex,
   isKeyFingerprintHex,
   type KeyFingerprintHex,
   KeyFingerprintHexSchema,
@@ -43,6 +44,7 @@ export {
   type UserId,
   UserIdSchema,
   userKeyFingerprintHex,
+  userKeyFingerprintHexFromEncDigest,
 } from "./identity.ts";
 export {
   assertProjectAuditPayload,

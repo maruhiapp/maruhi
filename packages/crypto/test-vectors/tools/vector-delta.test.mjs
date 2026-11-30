@@ -35,10 +35,10 @@ function baseVectors() {
     description: "thing vectors",
     thing_signed_fields_order: ["domain", "a", "b"],
     vectors: [
-      { name: "basic", signed_bytes_hex: lp(["maruhi/v1/thing-sig-v1", "a", "b"]), note: "v1" },
+      { name: "basic", signed_bytes_hex: lp(["maruhi/v2/thing-sig-v1", "a", "b"]), note: "v1" },
       {
         name: "legacy",
-        signed_bytes_hex: lp(["maruhi/v1/thing-sig-v2", "old", "b"]),
+        signed_bytes_hex: lp(["maruhi/v2/thing-sig-v2", "old", "b"]),
         signature_hex: OLD_SIG,
       },
     ],
@@ -46,7 +46,7 @@ function baseVectors() {
       {
         name: "tampered",
         base: "basic",
-        verify_signed_bytes_hex: lp(["maruhi/v1/thing-sig-v1", "x", "b"]),
+        verify_signed_bytes_hex: lp(["maruhi/v2/thing-sig-v1", "x", "b"]),
         signature_hex: SIG,
         must_fail: true,
         note: "one field swapped",
@@ -54,7 +54,7 @@ function baseVectors() {
       {
         name: "legacy-transplant",
         base: "legacy",
-        verify_signed_bytes_hex: lp(["maruhi/v1/thing-sig-v1", "old", "b"]),
+        verify_signed_bytes_hex: lp(["maruhi/v2/thing-sig-v1", "old", "b"]),
         signature_hex: OLD_SIG,
         must_fail: true,
         kind: "signature",
@@ -115,14 +115,14 @@ describe("sourceFacts", () => {
   });
 
   it("ignores domains that only appear in comments", () => {
-    expect([...sourceFacts('// LP("maruhi/v1/ghost", x)\nconst a = 1;').domains]).toEqual([]);
+    expect([...sourceFacts('// LP("maruhi/v2/ghost", x)\nconst a = 1;').domains]).toEqual([]);
   });
 });
 
 describe("lpShape", () => {
   it("reads the domain and field count of a length-prefixed value", () => {
-    expect(lpShape(lp(["maruhi/v1/thing-sig-v1", "a", "b"]))).toEqual({
-      domain: "maruhi/v1/thing-sig-v1",
+    expect(lpShape(lp(["maruhi/v2/thing-sig-v1", "a", "b"]))).toEqual({
+      domain: "maruhi/v2/thing-sig-v1",
       fields: 3,
     });
   });
@@ -157,7 +157,7 @@ describe("analyze", () => {
     vectors.negative[1] = {
       name: "legacy-transplant",
       base: "basic",
-      verify_signed_bytes_hex: lp(["maruhi/v1/thing-sig-v1", "a", "z"]),
+      verify_signed_bytes_hex: lp(["maruhi/v2/thing-sig-v1", "a", "z"]),
       signature_hex: SIG,
       must_fail: true,
       kind: "signature",
@@ -266,7 +266,7 @@ describe("analyze", () => {
     base.negative.push({
       name: "too-long",
       base: "basic",
-      verify_signed_bytes_hex: lp(["maruhi/v1/thing-sig-v1", "a".repeat(65), "b"]),
+      verify_signed_bytes_hex: lp(["maruhi/v2/thing-sig-v1", "a".repeat(65), "b"]),
       signature_hex: SIG,
       must_fail: true,
     });
@@ -284,7 +284,7 @@ describe("analyze", () => {
       name: "stale-version",
       base: "basic",
       version: 2,
-      verify_signed_bytes_hex: lp(["maruhi/v1/thing-sig-v1", "a", "stale"]),
+      verify_signed_bytes_hex: lp(["maruhi/v2/thing-sig-v1", "a", "stale"]),
       signature_hex: SIG,
       must_fail: true,
     });
@@ -321,9 +321,9 @@ describe("analyze", () => {
 
   it("R3: a domain only a base negative used is still new when src adopts it", () => {
     const base = baseVectors();
-    base.negative[0].verify_signed_bytes_hex = lp(["maruhi/v1/other", "a", "b"]);
+    base.negative[0].verify_signed_bytes_hex = lp(["maruhi/v2/other", "a", "b"]);
     const head = baseVectors();
-    head.negative[0].verify_signed_bytes_hex = lp(["maruhi/v1/other", "a", "b"]);
+    head.negative[0].verify_signed_bytes_hex = lp(["maruhi/v2/other", "a", "b"]);
     const src = BASE_SRC.replace(
       "return encodeLengthPrefixed",
       "void `${suite}/other`;\n  return encodeLengthPrefixed",
@@ -350,7 +350,7 @@ describe("analyze", () => {
     base.negative.push({
       name: "legacy-v2-tampered",
       base: "legacy",
-      verify_signed_bytes_hex: lp(["maruhi/v1/thing-sig-v2", "old", "x"]),
+      verify_signed_bytes_hex: lp(["maruhi/v2/thing-sig-v2", "old", "x"]),
       signature_hex: OLD_SIG,
       must_fail: true,
     });
@@ -377,7 +377,7 @@ describe("analyze", () => {
 
   it("R3: a surviving vector's bytes changed with nothing removed to explain it", () => {
     const vectors = baseVectors();
-    vectors.vectors[0].signed_bytes_hex = lp(["maruhi/v1/thing-sig-v1", "a", "c"]);
+    vectors.vectors[0].signed_bytes_hex = lp(["maruhi/v2/thing-sig-v1", "a", "c"]);
     const result = run(BASE_SRC, vectors);
     expect(result.risk).toBe("R3");
     expect(result.vectors.unexplained.map((c) => c.id)).toEqual(["thing.json › vectors › basic"]);
@@ -387,7 +387,7 @@ describe("analyze", () => {
     const vectors = baseVectors();
     vectors.vectors.push({
       name: "wide",
-      signed_bytes_hex: lp(["maruhi/v1/thing-sig-v1", "a", "b", "c"]),
+      signed_bytes_hex: lp(["maruhi/v2/thing-sig-v1", "a", "b", "c"]),
     });
     vectors.thing_signed_fields_order = ["domain", "a", "b", "c"];
     const result = run(BASE_SRC, vectors);
@@ -396,7 +396,7 @@ describe("analyze", () => {
     expect(result.risk).toBe("R3");
 
     const malformed = baseVectors();
-    malformed.negative[0].verify_signed_bytes_hex = lp(["maruhi/v1/thing-sig-v1", "a"]);
+    malformed.negative[0].verify_signed_bytes_hex = lp(["maruhi/v2/thing-sig-v1", "a"]);
     expect(run(BASE_SRC, malformed).shapes.added).toEqual([]);
   });
 
@@ -451,7 +451,7 @@ const DELETE_SRC = CHAIN_SRC.replace(
 function chainEntry(seq, op, payloadFields) {
   const payloadHex = lp(payloadFields);
   const signed = [
-    "maruhi/v1",
+    "maruhi/v2",
     String(seq),
     "00".repeat(32),
     op,
@@ -462,7 +462,7 @@ function chainEntry(seq, op, payloadFields) {
   ];
   return {
     seq,
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     op,
     payload_bytes_hex: payloadHex,
     signed_bytes_hex: lp(signed),
@@ -563,7 +563,7 @@ const x = { stop: "not-an-op", op: "rotate_epoch" };
 
   it("gives a suite-led encoding a shape of its own", () => {
     expect(lpShape(chainEntry(1, "genesis", ["a", "b"]).signed_bytes_hex)).toEqual({
-      domain: "maruhi/v1",
+      domain: "maruhi/v2",
       fields: 8,
     });
   });

@@ -19,7 +19,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { runCli } from "../src/cli.ts";
 import { DEVICE_ADD_WAIT_HINT_AFTER_MS } from "../src/device.package/device-add.ts";
 import { formatUtcMinutes } from "../src/display.ts";
-import { masterKeyEntryName, tokenEntryName } from "../src/keychain.ts";
+import { masterKeyEntryName, parseStoredMasterKey, tokenEntryName } from "../src/keychain.ts";
 import {
   ENV_ID,
   FAR_FUTURE_MS,
@@ -39,6 +39,7 @@ import {
   startEnvWithoutKey,
 } from "./support/device.ts";
 import { makeTestEnv, seedConfig, type TestEnv } from "./support/env.ts";
+import { loadedRecord } from "./support/ledger.ts";
 import { onEndpoint } from "./support/server.ts";
 import { advanceUntilSettled, waitFor, withTestClock } from "./support/test-clock.ts";
 
@@ -71,7 +72,9 @@ describe("maruhi device add", () => {
       (request) => request.method === "POST" && request.path === "/auth/devices/requests",
     )?.body as { label: string; encPubHex: string } | undefined;
     expect(requestBody?.label).toBe("phone");
-    expect(after).toContain(requestBody?.encPubHex ?? "never");
+    const afterRecord = parseStoredMasterKey(after ?? "");
+    if (afterRecord === null) throw new Error("expected the new device key in the keychain");
+    expect((await loadedRecord(afterRecord)).encPubHex).toBe(requestBody?.encPubHex);
     const errors = env.errors.join("\n");
     expect(errors).toContain(
       `Note: replacing this machine's key ${owner.fingerprintHex}, which is registered on ${built.projectId}. Once the new key is approved, revoke the previous key where it is still registered unless another machine holds it (\`maruhi device revoke ${owner.fingerprintHex}\` from a registered device)`,
@@ -171,7 +174,9 @@ describe("maruhi device add", () => {
       const hinted = env.errors.some((line) => line.includes("still waiting ("));
       return key !== undefined && hinted ? { stored: key } : undefined;
     });
-    const record = JSON.parse(stored) as { encPubHex: string; sigPubHex: string };
+    const parsed = parseStoredMasterKey(stored);
+    if (parsed === null) throw new Error("expected the new device key in the keychain");
+    const record = await loadedRecord(parsed);
     const fp = await computeUserKeyFingerprint(
       hexBytes(record.encPubHex),
       hexBytes(record.sigPubHex),

@@ -63,7 +63,11 @@ const RATE_LIMIT_BINDINGS = {
 };
 
 const COMPATIBILITY_DATE = "2026-10-09";
-const COMPATIBILITY_FLAGS = ["no_nodejs_compat", "no_nodejs_compat_v2"];
+const COMPATIBILITY_FLAGS = [
+  "no_nodejs_compat",
+  "no_nodejs_compat_v2",
+  "webcrypto_modern_algorithms",
+];
 
 const PROJECT_CHAIN_EXPORTS = {
   ProjectChainDO: exports.durableObject({

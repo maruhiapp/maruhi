@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs";
 
 import { Aes256Gcm, CipherSuite, HkdfSha256 } from "@hpke/core";
-import { DhkemX25519HkdfSha256 } from "@hpke/dhkem-x25519";
+import { XWing } from "@hpke/hybridkem-x-wing";
 
 function lpEncode(fields) {
   const parts = [];
@@ -26,20 +26,20 @@ const hex = (u8) => [...u8].map((b) => b.toString(16).padStart(2, "0")).join("")
 const pat = (prefix, n) => Uint8Array.from({ length: n }, (_, i) => (prefix + i) % 256);
 
 const suite = new CipherSuite({
-  kem: new DhkemX25519HkdfSha256(),
+  kem: new XWing(),
   kdf: new HkdfSha256(),
   aead: new Aes256Gcm(),
 });
 
-const ikmR = pat(0x70, 32);
-const kp = await suite.kem.deriveKeyPair(ikmR.slice().buffer);
-const pkRm = new Uint8Array(await suite.kem.serializePublicKey(kp.publicKey));
-const skRm = new Uint8Array(await suite.kem.serializePrivateKey(kp.privateKey));
+async function keyPairFromSeed(seed) {
+  const kp = await suite.kem.generateKeyPairDerand(seed.slice());
+  const sk = new Uint8Array(await suite.kem.serializePrivateKey(kp.privateKey));
+  if (hex(sk) !== hex(seed)) throw new Error("X-Wing private key must serialize as its seed");
+  return { sk, pk: new Uint8Array(await suite.kem.serializePublicKey(kp.publicKey)) };
+}
 
-const ikmS = pat(0xb0, 32);
-const kpS = await suite.kem.deriveKeyPair(ikmS.slice().buffer);
-const pkSm = new Uint8Array(await suite.kem.serializePublicKey(kpS.publicKey));
-const skSm = new Uint8Array(await suite.kem.serializePrivateKey(kpS.privateKey));
+const { sk: skRm, pk: pkRm } = await keyPairFromSeed(pat(0x70, 32));
+const { sk: skSm, pk: pkSm } = await keyPairFromSeed(pat(0xb0, 32));
 const serverFpHex = hex(
   new Uint8Array(await crypto.subtle.digest("SHA-256", pkSm.slice())).slice(0, 16),
 );
@@ -48,27 +48,27 @@ const projectId = "proj-0001";
 const environmentId = "env-prod-0001";
 const epoch = 3;
 const recipientUserId = "user-recipient-0002";
-const infoFields = ["maruhi/v1/dek-wrap", projectId, environmentId, epoch, recipientUserId];
+const infoFields = ["maruhi/v2/dek-wrap", projectId, environmentId, epoch, recipientUserId];
 const info = lpEncode(infoFields);
-const serverInfoFields = ["maruhi/v1/dek-wrap", projectId, environmentId, epoch, serverFpHex];
+const serverInfoFields = ["maruhi/v2/dek-wrap", projectId, environmentId, epoch, serverFpHex];
 const serverInfo = lpEncode(serverInfoFields);
 const dek = pat(0x80, 32);
-const ikmE = pat(0x90, 32);
-const ikmE2 = pat(0xc0, 32);
+const ekm = pat(0x90, 64);
+const ekm2 = pat(0xc0, 64);
 const aad = new Uint8Array(0);
 
-async function seal(infoBytes, recipientPk, ekm) {
+async function seal(infoBytes, recipientPk, sealEkm) {
   const sender = await suite.createSenderContext({
     recipientPublicKey: await suite.kem.deserializePublicKey(recipientPk.slice().buffer),
     info: infoBytes.slice().buffer,
-    ekm: ekm.slice().buffer,
+    ekm: sealEkm.slice().buffer,
   });
   const ct = new Uint8Array(await sender.seal(dek.slice().buffer, aad.slice().buffer));
   return { enc: new Uint8Array(sender.enc), ct };
 }
 
-const { enc, ct } = await seal(info, pkRm, ikmE);
-const { enc: serverEnc, ct: serverCt } = await seal(serverInfo, pkSm, ikmE2);
+const { enc, ct } = await seal(info, pkRm, ekm);
+const { enc: serverEnc, ct: serverCt } = await seal(serverInfo, pkSm, ekm2);
 
 const tamperedEnc = enc.slice();
 tamperedEnc[0] ^= 0x01;
@@ -79,41 +79,39 @@ const wrongServerFp = `${(Number.parseInt(serverFpHex.slice(0, 2), 16) ^ 0x01)
 
 const vector = {
   description:
-    "CRYPTO_SPEC §5: DEK wrap (HPKE Base mode single Seal, DHKEM(X25519,HKDF-SHA256)+HKDF-SHA256+AES-256-GCM). info is the §2.1 encoding. Seal is pinned by hpke-js ekm derandomize (the panva implementation is verified in the Open direction + roundtrip)",
+    "CRYPTO_SPEC §5: DEK wrap (HPKE Base mode single Seal, MLKEM768-X25519 (X-Wing, 0x647a)+HKDF-SHA256+AES-256-GCM — the maruhi/v2 suite). info is the §2.1 encoding. Seal is pinned by hpke-js (@hpke/hybridkem-x-wing) with a fixed 64-byte ekm (the encapsulation randomness: ML-KEM's 32 bytes, then X25519's 32 bytes); the panva implementation is verified in the Open direction + roundtrip",
   info_fields_order: ["domain", "project_id", "environment_id", "epoch", "recipient_user_id"],
   server_recipient_note:
     "Recipient class server (§9. 2026-08-12): the recipient_user_id position of info carries the server key FP (lowercase hex of SHA-256(server_enc_pub)[:16]). Pinned by server-basic and its negatives",
   recipient_keypair: {
-    ikmR_hex: hex(ikmR),
     skRm_hex: hex(skRm),
     pkRm_hex: hex(pkRm),
-    note: "Deterministic generation via DeriveKeyPair(ikmR). The same API is verified by the RFC 9180 vectors (hpke/)",
+    note: "skRm is the 32-byte X-Wing seed, the private key's serialized form (draft-connolly-cfrg-xwing-kem-11 §5.2); pkRm (1216 bytes) is computed from it. The seed-to-key step is verified by the X-Wing known-answer vectors (hpke/)",
   },
   server_keypair: {
-    ikmS_hex: hex(ikmS),
     skSm_hex: hex(skSm),
     pkSm_hex: hex(pkSm),
     server_key_fingerprint_hex: serverFpHex,
-    note: "The server (deployment) key. Deterministic generation via DeriveKeyPair(ikmS). FP = SHA-256(pkSm)[:16] (§9 — enc key only, so the §3 enc||sig definition does not apply)",
+    note: "The server (deployment) key. skSm is its 32-byte X-Wing seed, imported directly with no HPKE DeriveKeyPair (§9). FP = SHA-256(pkSm)[:16] (§9 — enc key only, so the §3 definition does not apply)",
   },
   vectors: [
     {
       name: "basic",
-      domain: "maruhi/v1/dek-wrap",
+      domain: "maruhi/v2/dek-wrap",
       project_id: projectId,
       environment_id: environmentId,
       epoch,
       recipient_user_id: recipientUserId,
       info_hex: hex(info),
       dek_hex: hex(dek),
-      ikmE_hex: hex(ikmE),
+      ekm_hex: hex(ekm),
       aad_hex: "",
       enc_hex: hex(enc),
       ciphertext_hex: hex(ct),
     },
     {
       name: "server-basic",
-      domain: "maruhi/v1/dek-wrap",
+      domain: "maruhi/v2/dek-wrap",
       project_id: projectId,
       environment_id: environmentId,
       epoch,
@@ -121,7 +119,7 @@ const vector = {
       server_key_fingerprint_hex: serverFpHex,
       info_hex: hex(serverInfo),
       dek_hex: hex(dek),
-      ikmE_hex: hex(ikmE2),
+      ekm_hex: hex(ekm2),
       aad_hex: "",
       enc_hex: hex(serverEnc),
       ciphertext_hex: hex(serverCt),
@@ -133,7 +131,7 @@ const vector = {
       name: "info-epoch-mismatch",
       base: "basic",
       open_info_hex: hex(
-        lpEncode(["maruhi/v1/dek-wrap", projectId, environmentId, 4, recipientUserId]),
+        lpEncode(["maruhi/v2/dek-wrap", projectId, environmentId, 4, recipientUserId]),
       ),
       must_fail: true,
       note: "Substituting the epoch (transplanting to another epoch) fails Open",
@@ -142,7 +140,7 @@ const vector = {
       name: "info-recipient-mismatch",
       base: "basic",
       open_info_hex: hex(
-        lpEncode(["maruhi/v1/dek-wrap", projectId, environmentId, epoch, "user-owner-0001"]),
+        lpEncode(["maruhi/v2/dek-wrap", projectId, environmentId, epoch, "user-owner-0001"]),
       ),
       must_fail: true,
       note: "Substituting the recipient (transplanting a wrap addressed to another member) fails Open",
@@ -151,7 +149,7 @@ const vector = {
       name: "info-environment-mismatch",
       base: "basic",
       open_info_hex: hex(
-        lpEncode(["maruhi/v1/dek-wrap", projectId, "env-dev-0002", epoch, recipientUserId]),
+        lpEncode(["maruhi/v2/dek-wrap", projectId, "env-dev-0002", epoch, recipientUserId]),
       ),
       must_fail: true,
       note: "Substituting the environment fails Open (context binding of the environment model)",
@@ -161,13 +159,13 @@ const vector = {
       base: "basic",
       enc_hex: hex(tamperedEnc),
       must_fail: true,
-      note: "Tampering with enc (the encapsulated public key) fails Open",
+      note: "Tampering with enc (the X-Wing encapsulated key, 1120 bytes) fails Open (ML-KEM decapsulation rejects implicitly, so the AEAD open fails)",
     },
     {
       name: "server-info-member-user-id",
       base: "server-basic",
       open_info_hex: hex(
-        lpEncode(["maruhi/v1/dek-wrap", projectId, environmentId, epoch, recipientUserId]),
+        lpEncode(["maruhi/v2/dek-wrap", projectId, environmentId, epoch, recipientUserId]),
       ),
       must_fail: true,
       note: "info with a member user_id in the recipient position of a server-bound wrap fails Open (rejects transplant across recipient classes)",
@@ -176,7 +174,7 @@ const vector = {
       name: "server-info-fp-mismatch",
       base: "server-basic",
       open_info_hex: hex(
-        lpEncode(["maruhi/v1/dek-wrap", projectId, environmentId, epoch, wrongServerFp]),
+        lpEncode(["maruhi/v2/dek-wrap", projectId, environmentId, epoch, wrongServerFp]),
       ),
       must_fail: true,
       note: "info with another server key's FP in the recipient position fails Open (rejects transplant between server keys)",
@@ -185,7 +183,7 @@ const vector = {
       name: "member-info-server-fp",
       base: "basic",
       open_info_hex: hex(
-        lpEncode(["maruhi/v1/dek-wrap", projectId, environmentId, epoch, serverFpHex]),
+        lpEncode(["maruhi/v2/dek-wrap", projectId, environmentId, epoch, serverFpHex]),
       ),
       must_fail: true,
       note: "info with a server key FP in the recipient position of a member-bound wrap also fails Open (rejects reverse-direction recipient-class transplant)",

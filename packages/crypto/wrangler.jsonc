@@ -2,4 +2,5 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "maruhi-crypto-tests",
   "compatibility_date": "2026-07-01",
+  "compatibility_flags": ["webcrypto_modern_algorithms"],
 }

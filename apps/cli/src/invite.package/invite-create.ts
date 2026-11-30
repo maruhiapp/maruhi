@@ -4,9 +4,10 @@ import {
   InviteRateLimitedError,
 } from "@maruhi/api-schema";
 import type { UserId } from "@maruhi/core";
-import { cryptoEffect, ulid } from "@maruhi/core";
+import { cryptoEffect, encPubDigestHex, ulid } from "@maruhi/core";
 import {
   type ChainMember,
+  decodeHex,
   deriveInviteLinkKeyPair,
   effectivePermissionOf,
   encodeHex,
@@ -133,7 +134,7 @@ interface SignedIssuance {
 const signIssuance = Effect.fn("invite-create.signIssuance")(function* (input: {
   readonly verified: VerifiedProject;
   readonly inviter: ChainMember;
-  readonly inviterKeys: { readonly encPubHex: string; readonly sigPubHex: string };
+  readonly inviterKeys: { readonly encPubDigestHex: string; readonly sigPubHex: string };
   readonly role: InviteRole;
   readonly scope: ScopePayloadFields;
   readonly signingKey: MasterKeys["sigKeyPair"]["privateKey"];
@@ -155,7 +156,7 @@ const signIssuance = Effect.fn("invite-create.signIssuance")(function* (input: {
         headSeq: input.verified.state.headSeq,
         role: input.role,
         inviterUserId: input.inviter.userId,
-        inviterEncPubHex: input.inviterKeys.encPubHex,
+        inviterEncPubDigestHex: input.inviterKeys.encPubDigestHex,
         inviterSigPubHex: input.inviterKeys.sigPubHex,
         scopeKind: input.scope.scopeKind,
         scopeEnvironmentIds: input.scope.scopeEnvironmentIds,
@@ -186,8 +187,11 @@ export const inviteCreateOp = Effect.fn("invite-create.inviteCreateOp")(function
   yield* ensureInviteLinkDisplayAllowed(io);
   const inviter = yield* ensureCanIssue(input);
   const scope: ScopePayloadFields = scopePayloadFieldsOf(input.scope);
+  const inviterEncPub = decodeHex(input.masterKeys.record.encPubHex);
   const inviterKeys = {
-    encPubHex: input.masterKeys.record.encPubHex,
+    encPubDigestHex: yield* encPubDigestHex(inviterEncPub ?? new Uint8Array(0)).pipe(
+      Effect.mapError(() => cliError("Failed to digest this device's encryption key")),
+    ),
     sigPubHex: input.masterKeys.record.sigPubHex,
   };
   const signed = yield* signIssuance({
@@ -224,7 +228,7 @@ export const inviteCreateOp = Effect.fn("invite-create.inviteCreateOp")(function
       headHashHex,
       headSeq,
       inviterUserId: inviter.userId,
-      inviterEncPubHex: inviterKeys.encPubHex,
+      inviterEncPubDigestHex: inviterKeys.encPubDigestHex,
       inviterSigPubHex: inviterKeys.sigPubHex,
       role: input.role,
       scopeKind: scope.scopeKind,

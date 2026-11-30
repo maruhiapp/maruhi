@@ -320,6 +320,7 @@ export interface VectorKey {
   readonly enc_sk_seed_hex: string;
   readonly sig_sk_seed_hex: string;
   readonly enc_pub_hex: string;
+  readonly enc_pub_digest_hex: string;
   readonly sig_pub_hex: string;
   readonly key_fingerprint_hex: KeyFingerprintHex;
 }

@@ -199,7 +199,7 @@ describe("composite acceptance of the environment manifest (§12-5 = CRYPTO_SPEC
     const recorded = fixture.envStatements.get(ENV);
     if (recorded === undefined) throw new Error("missing recorded env statement");
     const renameStatement = await signMetaStatement(identityOf(MEMBER), projectId, {
-      suite: "maruhi/v1" as const,
+      suite: "maruhi/v2" as const,
       environmentId: ENV,
       name: "App2",
       status: "active" as const,
@@ -224,7 +224,7 @@ describe("composite acceptance of the environment manifest (§12-5 = CRYPTO_SPEC
     await createEnvironmentOk(fixture, ENV, "App");
     const statement = await variableStatementFor(MEMBER, VAR, "DATABASE_URL");
     const staleEpoch = await signManifest(identityOf(MEMBER), projectId, {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       environmentId: ENV,
       epoch: 2,
       manifestVersion: 2,
@@ -268,7 +268,7 @@ describe("composite acceptance of the environment manifest (§12-5 = CRYPTO_SPEC
       authorUserId: MEMBER,
     });
     const stale = await signManifest(identityOf(MEMBER), projectId, {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       environmentId: ENV,
       epoch: 1,
       manifestVersion: 4,
@@ -400,7 +400,7 @@ describe("composite acceptance of the environment manifest (§12-5 = CRYPTO_SPEC
       dekCommitmentHex: "ab".repeat(32),
       statement,
       manifest: await signManifest(identityOf(OWNER), projectId, {
-        suite: "maruhi/v1",
+        suite: "maruhi/v2",
         environmentId: otherEnv,
         epoch: 1,
         manifestVersion: 1,
@@ -580,7 +580,7 @@ describe("composite acceptance of the environment manifest (§12-5 = CRYPTO_SPEC
       authorUserId: MEMBER,
     });
     const staleV1 = await signManifest(identityOf(MEMBER), projectId, {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       environmentId: ENV,
       epoch: 1,
       manifestVersion: 1,

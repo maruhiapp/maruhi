@@ -657,10 +657,8 @@ describe("maruhi login", () => {
     env.keychain.set(
       masterKeyEntryName(maruhi.origin, testUserId("user-0001")),
       JSON.stringify({
-        suite: "maruhi/v1",
-        encPubHex: "00".repeat(32),
+        suite: "maruhi/v2",
         encSkHex: "00".repeat(32),
-        sigPubHex: "00".repeat(32),
         sigSkSeedHex: "00".repeat(32),
       }),
     );

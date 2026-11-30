@@ -31,6 +31,7 @@ import {
 } from "./chain-types.ts";
 import type { ChainInvalidReason, CryptoResult } from "./errors.ts";
 import { sha256 } from "./hash.ts";
+import { ENC_PUBLIC_KEY_BYTES } from "./keys.ts";
 import {
   ALL_SCOPE,
   type EnvironmentSet,
@@ -133,7 +134,7 @@ async function userFingerprintHex(
 ): Promise<KeyFingerprintHex> {
   const enc = decodeHex(encPubHex) ?? new Uint8Array(0);
   const sig = decodeHex(sigPubHex) ?? new Uint8Array(0);
-  const digest = await sha256(concatBytes(enc, sig));
+  const digest = await sha256(concatBytes(await sha256(enc), sig));
   return encodeHex(digest.slice(0, FINGERPRINT_BYTES)) as KeyFingerprintHex;
 }
 
@@ -179,7 +180,7 @@ function checkPayloadShape(entry: ChainEntry): ChainInvalidReason | null {
 }
 
 function shapeGenesis(p: { encPubHex: unknown; sigPubHex: unknown }): boolean {
-  return isHexOfLength(p.encPubHex, 32) && isHexOfLength(p.sigPubHex, 32);
+  return isHexOfLength(p.encPubHex, ENC_PUBLIC_KEY_BYTES) && isHexOfLength(p.sigPubHex, 32);
 }
 
 function shapeScope(p: { scopeKind: unknown; scopeEnvironmentIds: unknown }): boolean {
@@ -257,7 +258,7 @@ function shapeGrantServer(p: {
   leasePolicy: unknown;
 }): boolean {
   return (
-    isHexOfLength(p.serverEncPubHex, 32) &&
+    isHexOfLength(p.serverEncPubHex, ENC_PUBLIC_KEY_BYTES) &&
     isHexOfLength(p.serverKeyFingerprintHex, FINGERPRINT_BYTES) &&
     Array.isArray(p.scopeEnvironmentIds) &&
     p.scopeEnvironmentIds.length <= MAX_SCOPE_ENVIRONMENTS &&

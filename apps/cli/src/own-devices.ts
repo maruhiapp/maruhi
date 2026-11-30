@@ -9,6 +9,7 @@ import { Context, Effect, Result, Schema, SchemaGetter } from "effect";
 import { cliError, type CliError } from "./errors.ts";
 import { floorRecordGet } from "./floor.ts";
 import {
+  EncPubHex,
   Hex32,
   Hex64,
   type LedgerRead,
@@ -84,7 +85,7 @@ const ROLES = ["reader", "member", "admin", "owner"] as const;
 const SOURCES = ["reserve", "approved", "observed"] as const;
 
 const entryKeyFields = {
-  encPubHex: Hex64,
+  encPubHex: EncPubHex,
   sigPubHex: Hex64,
   roleCap: Schema.Literals(ROLES),
 };

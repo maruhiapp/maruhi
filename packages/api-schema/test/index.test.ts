@@ -9,12 +9,12 @@ const decodeEntry = Schema.decodeUnknownOption(ChainEntrySchema);
 const decodeReason = Schema.decodeUnknownOption(ChainInvalidReasonSchema);
 
 const genesisEntry = {
-  suite: "maruhi/v1",
+  suite: "maruhi/v2",
   seq: 1,
   prevHashHex: "0".repeat(64),
   op: "genesis",
   actor: { userId: "user-owner-0001", keyFingerprintHex: "ab".repeat(16) },
-  payload: { encPubHex: "cd".repeat(32), sigPubHex: "ef".repeat(32) },
+  payload: { encPubHex: "cd".repeat(1216), sigPubHex: "ef".repeat(32) },
   timestampMs: 1754006400000,
   signatureHex: "12".repeat(64),
 };
@@ -31,7 +31,7 @@ describe("ChainEntrySchema", () => {
 
   it("decodes a rotate_epoch entry with its numeric epoch and commitment", () => {
     const decoded = decodeEntry({
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       seq: 4,
       prevHashHex: "1".repeat(64),
       op: "rotate_epoch",
@@ -54,7 +54,7 @@ describe("ChainEntrySchema", () => {
 
   it("decodes a create_environment entry with its epoch-1 commitment", () => {
     const decoded = decodeEntry({
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       seq: 3,
       prevHashHex: "1".repeat(64),
       op: "create_environment",
@@ -71,7 +71,7 @@ describe("ChainEntrySchema", () => {
 
   it("rejects a rotate_epoch entry without a commitment (4-field payload since 0.4-draft)", () => {
     const bad = {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       seq: 4,
       prevHashHex: "1".repeat(64),
       op: "rotate_epoch",

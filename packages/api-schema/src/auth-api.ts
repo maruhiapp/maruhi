@@ -96,13 +96,13 @@ const RecoveryCiphertextHex = Schema.String.check(
 );
 
 export const RecoveryWrapSchema = Schema.Struct({
-  suite: Schema.Literal("maruhi/v1"),
+  suite: Schema.Literal("maruhi/v2"),
   nonceHex: RecoveryNonceHex,
   ciphertextHex: RecoveryCiphertextHex,
 });
 
 export const RecoveryWrapResultSchema = Schema.Struct({
-  suite: Schema.Literal("maruhi/v1"),
+  suite: Schema.Literal("maruhi/v2"),
   nonceHex: RecoveryNonceHex,
   ciphertextHex: RecoveryCiphertextHex,
   updatedAtMs: Schema.Number,

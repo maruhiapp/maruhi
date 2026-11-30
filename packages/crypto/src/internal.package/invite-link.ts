@@ -102,7 +102,7 @@ export interface InviteIssueContext extends ScopePayloadFields {
   readonly headSeq: number;
   readonly role: string;
   readonly inviterUserId: UserId;
-  readonly inviterEncPubHex: string;
+  readonly inviterEncPubDigestHex: string;
   readonly inviterSigPubHex: string;
 }
 
@@ -140,7 +140,7 @@ function issueContextBinaryInvalidField(context: InviteIssueContext): string | n
   const hexFields: readonly (readonly [string, string, number])[] = [
     ["context linkPubHex", context.linkPubHex, PUB_KEY_HEX_LENGTH],
     ["context headHashHex", context.headHashHex, SHA256_HEX_LENGTH],
-    ["context inviterEncPubHex", context.inviterEncPubHex, PUB_KEY_HEX_LENGTH],
+    ["context inviterEncPubDigestHex", context.inviterEncPubDigestHex, SHA256_HEX_LENGTH],
     ["context inviterSigPubHex", context.inviterSigPubHex, PUB_KEY_HEX_LENGTH],
   ];
   for (const [name, value, length] of hexFields) {
@@ -168,7 +168,7 @@ export function buildInviteIssueSignedBytes(context: InviteIssueContext): Uint8A
     context.headSeq,
     context.role,
     context.inviterUserId,
-    context.inviterEncPubHex,
+    context.inviterEncPubDigestHex,
     context.inviterSigPubHex,
     context.scopeKind,
     canonicalScopeEnvironmentsHex(context.scopeEnvironmentIds),

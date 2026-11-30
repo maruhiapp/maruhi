@@ -49,7 +49,7 @@ const sendJson =
     });
 
 const unsignedEntry = (op: string, payload: Record<string, unknown>): Record<string, unknown> => ({
-  suite: "maruhi/v1",
+  suite: "maruhi/v2",
   seq: fixture.head.seq + 1,
   prevHashHex: fixture.head.hashHex,
   op,
@@ -64,7 +64,7 @@ const unsignedEnvStatement = (
     | { status: "active"; metaVersion: 1; prevMetaSigHashHex: "" }
     | { status: "active"; metaVersion: number; prevMetaSigHashHex: string },
 ): Record<string, unknown> => ({
-  suite: "maruhi/v1",
+  suite: "maruhi/v2",
   environmentId: ENV,
   name: "App",
   ...lifecycle,
@@ -78,7 +78,7 @@ describe("chain append (§11-4)", () => {
     const send = sendJson("POST", `${BASE}/projects`, bearer(token(OWNER)));
     await expectStrictReject(send, {
       orgId: "org-strict-0001",
-      entry: unsignedEntry("genesis", { encPubHex: "cd".repeat(32), sigPubHex: "ef".repeat(32) }),
+      entry: unsignedEntry("genesis", { encPubHex: "cd".repeat(1216), sigPubHex: "ef".repeat(32) }),
     });
   });
 
@@ -109,7 +109,7 @@ describe("head-attestation submission (§16-1)", () => {
       bearer(token(OWNER)),
     );
     const status = await expectStrictReject(send, {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       chainHeadHashHex: fixture.head.hashHex,
       chainHeadSeq: fixture.head.seq,
       signatureHex: "00".repeat(64),
@@ -369,12 +369,12 @@ describe("DEK wrap registration (§12-6)", () => {
   it("register rejects an unknown field with 400 (root and nested wrap)", async () => {
     const send = sendJson("POST", dataUrl(`/environments/${ENV}/deks`), bearer(token(OWNER)));
     const wrap = {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       epoch: 1,
       recipientClass: "member",
       recipientUserId: OWNER,
-      recipientEncPubHex: "ab".repeat(32),
-      encHex: "cd".repeat(32),
+      recipientEncPubHex: "ab".repeat(1216),
+      encHex: "cd".repeat(1120),
       ciphertextHex: "ef".repeat(48),
       signatureHex: "00".repeat(64),
     };
@@ -387,7 +387,7 @@ describe("recovery-blob registration (§13-2)", () => {
   it("recovery put rejects an unknown field with 400 (clean body still succeeds)", async () => {
     const send = sendJson("PUT", `${BASE}/auth/recovery`, bearer(token(OWNER)));
     const status = await expectStrictReject(send, {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       nonceHex: "00".repeat(12),
       ciphertextHex: "ab".repeat(16),
     });
@@ -428,7 +428,7 @@ describe("lease requests (§14)", () => {
     const send = sendJson("POST", dataUrl(`/environments/${ENV}/lease`), {});
     await expectStrictReject(send, {
       oidcToken: "aa.bb.cc",
-      ephemeralPubHex: "ab".repeat(32),
+      ephemeralPubHex: "ab".repeat(1216),
     });
   });
 });
@@ -452,7 +452,7 @@ describe("invite creation / acceptance (§15-2)", () => {
     const send = sendJson("POST", `${BASE}/invites/accept`, bearer(token(OWNER)));
     await expectStrictReject(send, {
       linkPubHex: "ab".repeat(32),
-      encPubHex: "ab".repeat(32),
+      encPubHex: "ab".repeat(1216),
       sigPubHex: "cd".repeat(32),
       acceptSignatureHex: "00".repeat(64),
       linkSignatureHex: "11".repeat(64),

@@ -21,7 +21,7 @@ const SOURCE_IP = "203.0.113.50";
 const workloadPath = (suffix: string): string =>
   `${BASE}/projects/${"ab".repeat(32)}/environments/env-app-0001/${suffix}`;
 
-const WORKLOAD_CREDENTIAL = { oidcToken: "aaaa.bbbb.cccc", ephemeralPubHex: "cd".repeat(32) };
+const WORKLOAD_CREDENTIAL = { oidcToken: "aaaa.bbbb.cccc", ephemeralPubHex: "cd".repeat(1216) };
 
 interface LimitedRoute {
   readonly name: string;
@@ -106,8 +106,8 @@ const LIMITED_ROUTES: readonly LimitedRoute[] = [
             wraps: [
               {
                 recipientUserId: testUserId("user-owner-0001"),
-                recipientEncPubHex: "ef".repeat(32),
-                encHex: "01".repeat(32),
+                recipientEncPubHex: "ef".repeat(1216),
+                encHex: "01".repeat(1120),
                 ciphertextHex: "02".repeat(17),
               },
             ],

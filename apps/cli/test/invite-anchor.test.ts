@@ -70,6 +70,7 @@ describe("the invite-link anchor's machine cross-check (first sync — §6.3 (a)
       headHashHex: built.hashes[0],
       inviterUserId: inviter.userId,
       inviterKeyFingerprintHex: inviter.fingerprintHex,
+      inviterEncPubDigestHex: inviter.encPubDigestHex,
       inviterSigPubHex: inviter.sigPubHex,
       verifiedAtSeq: null,
     });
@@ -98,6 +99,7 @@ describe("the invite-link anchor's machine cross-check (first sync — §6.3 (a)
       headHashHex: "9a".repeat(32),
       inviterUserId: inviter.userId,
       inviterKeyFingerprintHex: inviter.fingerprintHex,
+      inviterEncPubDigestHex: inviter.encPubDigestHex,
       inviterSigPubHex: inviter.sigPubHex,
       verifiedAtSeq: null,
     });
@@ -119,12 +121,35 @@ describe("the invite-link anchor's machine cross-check (first sync — §6.3 (a)
       headHashHex: built.hashes[0],
       inviterUserId: inviter.userId,
       inviterKeyFingerprintHex: "7b".repeat(16),
+      inviterEncPubDigestHex: "78".repeat(32),
       inviterSigPubHex: inviter.sigPubHex,
       verifiedAtSeq: null,
     });
 
     expect(await runCli(["project", "verify"], env.layer)).toBe(1);
     expect(env.errors.join("\n")).toContain("does not match the chain member at the pinned head");
+  });
+
+  it("refuses a chain where the inviter device's enc key does not hash to the link's ie= (§6.3 (a), maruhi/v2)", async () => {
+    const built = await buildChain([
+      { actor: inviter, operation: genesisOp(inviter) },
+      { actor: inviter, operation: addMemberOp(acceptor, "member") },
+    ]);
+    const env = await memberEnv(built);
+    await seedAnchor(env, built.projectId, {
+      headSeq: 1,
+      headHashHex: built.hashes[0],
+      inviterUserId: inviter.userId,
+      inviterKeyFingerprintHex: inviter.fingerprintHex,
+      inviterEncPubDigestHex: acceptor.encPubDigestHex,
+      inviterSigPubHex: inviter.sigPubHex,
+      verifiedAtSeq: null,
+    });
+
+    expect(await runCli(["project", "verify"], env.layer)).toBe(1);
+    expect(env.errors.join("\n")).toContain(
+      "the chain member's encryption key at the pinned head does not hash to the link's inviter key digest (ie=)",
+    );
   });
 
   it("refuses a chain where the inviter's sig key (is=) disagrees with the key enrolled at the pinned head", async () => {
@@ -138,6 +163,7 @@ describe("the invite-link anchor's machine cross-check (first sync — §6.3 (a)
       headHashHex: built.hashes[0],
       inviterUserId: inviter.userId,
       inviterKeyFingerprintHex: inviter.fingerprintHex,
+      inviterEncPubDigestHex: inviter.encPubDigestHex,
       inviterSigPubHex: "7b".repeat(32),
       verifiedAtSeq: null,
     });

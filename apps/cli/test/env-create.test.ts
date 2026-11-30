@@ -1,7 +1,7 @@
 import type { ChainEntry } from "@maruhi/crypto";
 import {
   computeChainEntryHash,
-  importEncryptionKeyPair,
+  importEncryptionPrivateSeed,
   importSigningPublicKey,
   unwrapDek,
   verifyDekCommitment,
@@ -164,9 +164,8 @@ async function verifyAndUnwrapWrap(input: {
     signerPublicKey: signerKey.value,
   });
   expect(verified.ok).toBe(true);
-  const pair = await importEncryptionKeyPair({
-    publicKey: hexBytes(recipient.encPubHex),
-    privateKey: hexBytes(recipient.encSkHex),
+  const pair = await importEncryptionPrivateSeed({
+    seed: hexBytes(recipient.encSkHex),
   });
   if (!pair.ok) {
     throw new Error("enc key import failed");
@@ -241,7 +240,7 @@ describe("maruhi env create", () => {
     if (dek === undefined) throw new Error("missing dek");
     const matched = await verifyDekCommitment({
       context: {
-        suite: "maruhi/v1",
+        suite: "maruhi/v2",
         projectId: testProjectId(built.projectId),
         environmentId: testEnvironmentId("staging"),
         epoch: 1,
@@ -262,7 +261,7 @@ describe("maruhi env create", () => {
     expect(body.manifest.envMetaVersion).toBe(1);
     expect(body.manifest.envMetaSigHashHex).toBe(
       await distributedStatementHashOf(built.projectId, {
-        suite: "maruhi/v1",
+        suite: "maruhi/v2",
         environmentId: "staging",
         name: "Staging",
         status: "active",

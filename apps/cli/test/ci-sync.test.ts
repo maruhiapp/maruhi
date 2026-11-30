@@ -200,7 +200,7 @@ async function leaseWrapFor(
     throw new Error("lease wrap failed");
   }
   return {
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     epoch: 1,
     encHex: encodeHex(wrapped.value.enc),
     ciphertextHex: encodeHex(wrapped.value.ciphertext),

@@ -1,13 +1,14 @@
 import {
   decodeEnvironmentId,
   decodeProjectId,
+  encPubDigestHex,
   type EnvironmentId,
   isEnvironmentId,
   isProjectId,
   type ProjectId,
   type UserId,
 } from "@maruhi/core";
-import type { ChainEntry } from "@maruhi/crypto";
+import { type ChainEntry, decodeHex } from "@maruhi/crypto";
 import { Duration, Effect } from "effect";
 
 import { makeApiClient, type MaruhiClient } from "./api.ts";
@@ -396,11 +397,11 @@ const settleManifestIntent = Effect.fn("context.settleManifestIntent")(function*
   );
 });
 
-function anchorFailureOf(
+const anchorFailureOf = Effect.fn("context.anchorFailureOf")(function* (
   projectId: ProjectId,
   anchor: InviteAnchor,
   verified: VerifiedProject,
-): string | null {
+): Effect.fn.Return<string | null> {
   const evidenceHint = `The verification material is invites/${projectId}.json (the pinned anchor) in the config directory, plus the distributed chain`;
   if (verified.history.entryHashAt(anchor.headSeq) !== anchor.headHashHex) {
     return `Invite-link anchor check failed: the distributed chain does not contain the verified head pinned in the invite link (seq=${anchor.headSeq}) (CRYPTO_SPEC §6.3 out-of-band anchor (a)). This suggests a server-side rollback or fork distribution — do not trust this chain; confirm with the inviter out of band. ${evidenceHint}`;
@@ -416,8 +417,14 @@ function anchorFailureOf(
   if (inviter.device.sigPubHex !== anchor.inviterSigPubHex) {
     return `Invite-link anchor check failed: the link's inviter signing key (is=) does not match the chain member's key at the pinned head (CRYPTO_SPEC §6.3 (a) / §6.5). The invite link or the distributed chain may be forged — do not trust this chain; confirm with the inviter out of band. ${evidenceHint}`;
   }
+  const encPub = decodeHex(inviter.device.encPubHex);
+  const digest =
+    encPub === null ? null : yield* encPubDigestHex(encPub).pipe(Effect.orElseSucceed(() => null));
+  if (digest !== anchor.inviterEncPubDigestHex) {
+    return `Invite-link anchor check failed: the chain member's encryption key at the pinned head does not hash to the link's inviter key digest (ie=) (CRYPTO_SPEC §6.3 (a) / §6.5). The invite link or the distributed chain may be forged — do not trust this chain; confirm with the inviter out of band. ${evidenceHint}`;
+  }
   return null;
-}
+});
 
 export const checkInviteAnchor = Effect.fn("context.checkInviteAnchor")(function* (
   projectId: ProjectId,
@@ -436,7 +443,7 @@ export const checkInviteAnchor = Effect.fn("context.checkInviteAnchor")(function
   if (anchor === null) {
     return;
   }
-  const failure = anchorFailureOf(projectId, anchor, verified);
+  const failure = yield* anchorFailureOf(projectId, anchor, verified);
   if (failure !== null) {
     return yield* Effect.fail(evidenceError(failure));
   }

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { toMetaStatementInput } from "../src/data.package/index.ts";
 
 const wireBase = {
-  suite: "maruhi/v1" as const,
+  suite: "maruhi/v2" as const,
   environmentId: "env-app-0001",
   variableId: "var-database-url",
   name: "DATABASE_URL",

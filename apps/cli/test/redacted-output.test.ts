@@ -18,7 +18,7 @@ function sampleLinkData(): InviteLinkData {
     headHashHex: "cd".repeat(32),
     headSeq: 1,
     inviterUserId: testUserId("user-inviter-11"),
-    inviterEncPubHex: "ef".repeat(32),
+    inviterEncPubDigestHex: "ef".repeat(32),
     inviterSigPubHex: "01".repeat(32),
     role: "member",
     scopeKind: "all",

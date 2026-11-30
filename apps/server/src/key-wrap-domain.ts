@@ -50,6 +50,7 @@ export interface WardShareRecord {
 export interface HandoffRequestRecord {
   readonly requestId: string;
   readonly userId: UserId;
+  readonly ephemeralPubHex: string;
   readonly createdAtMs: number;
   readonly expiresAtMs: number;
   readonly collectedAtMs: number | null;

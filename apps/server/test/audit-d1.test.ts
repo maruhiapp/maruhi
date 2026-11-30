@@ -403,7 +403,7 @@ describe("session / token revocation (§3.1)", () => {
 
 describe("recovery (§3.1 / AUTH_SPEC §13-5)", () => {
   const wrapBody = JSON.stringify({
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     nonceHex: "0f".repeat(12),
     ciphertextHex: "ab".repeat(64),
   });

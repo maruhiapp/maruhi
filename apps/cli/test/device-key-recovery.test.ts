@@ -75,7 +75,7 @@ async function reserveRotateFixture(options: {
       onEndpoint("auth.recoveryGet", () => ({
         status: 200,
         json: {
-          suite: "maruhi/v1",
+          suite: "maruhi/v2",
           nonceHex: encodeHex(wrapped.value.nonce),
           ciphertextHex: encodeHex(wrapped.value.ciphertext),
           updatedAtMs: 1754006400000,
@@ -138,7 +138,7 @@ describe("maruhi key reserve rotate (re-run — a Bugbot find)", () => {
     );
     const keychain = [...env.keychain.values()].join("\n");
     expect(keychain).not.toContain(reserve.encSkHex);
-    expect(keychain).toContain(owner.encPubHex);
+    expect(keychain).toContain(owner.encSkHex);
   });
 
   it("reports a backfill failure to the new reserve key and names the pull path specifically (DK K11's G9)", async () => {
@@ -215,7 +215,7 @@ describe("maruhi key recovery --replace (replace without opening the ledger — 
     expect(active[0]?.keyFingerprintHex).not.toBe(reserve.fingerprintHex);
     const keychain = [...env.keychain.values()].join("\n");
     expect(keychain).not.toContain(reserve.encSkHex);
-    expect(keychain).toContain(owner.encPubHex);
+    expect(keychain).toContain(owner.encSkHex);
   });
 });
 

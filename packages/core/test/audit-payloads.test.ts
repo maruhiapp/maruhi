@@ -359,7 +359,7 @@ describe("the chain mirror writes only spec'd payloads (§3.4)", () => {
   const actor = { userId: testUserId("user-owner-0001"), keyFingerprintHex: fp };
   const extra = (seq: number, operation: ChainOperation): ChainEntry => ({
     ...operation,
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     seq,
     prevHashHex: "00".repeat(32),
     actor,

@@ -76,7 +76,7 @@ describe("maruhi key", () => {
     const record = parseStoredMasterKey(stored ?? "");
     expect(record).not.toBeNull();
     if (record === null) throw new Error("expected a parsed master-key record");
-    expect(record.suite).toBe("maruhi/v1");
+    expect(record.suite).toBe("maruhi/v2");
     const encSkHex = Redacted.value(record.encSkHex);
     const sigSkSeedHex = Redacted.value(record.sigSkSeedHex);
     expect(encSkHex).toHaveLength(64);
@@ -103,7 +103,7 @@ describe("maruhi key", () => {
     env.keychain.set(
       masterKeyEntryName(maruhi.origin, user.userId),
       JSON.stringify({
-        suite: "maruhi/v2",
+        suite: "maruhi/v3",
         encPubHex: user.encPubHex,
         encSkHex: user.encSkHex,
         sigPubHex: user.sigPubHex,
@@ -112,7 +112,7 @@ describe("maruhi key", () => {
     );
     expect(await runCli(["key", "show"], env.layer)).toBe(1);
     const message = env.errors.join("\n");
-    expect(message).toContain("maruhi/v2");
+    expect(message).toContain("maruhi/v3");
     expect(message).toContain("keep this record");
     expect(message).toContain("Copy down the value first");
   });

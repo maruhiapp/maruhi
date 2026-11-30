@@ -111,7 +111,7 @@ describe("maruhi env rotate", () => {
     const newDek = await newEpochDekOf(body);
     const matched = await verifyDekCommitment({
       context: {
-        suite: "maruhi/v1",
+        suite: "maruhi/v2",
         projectId: testProjectId(built.projectId),
         environmentId: testEnvironmentId(ENV_ID),
         epoch: 2,

@@ -115,7 +115,7 @@ interface AcceptBody {
   readonly linkSignatureHex: string;
 }
 
-describe("invite link(§15-3 v2)", () => {
+describe("invite link(§15-3 v3)", () => {
   const PROJECT_ID = "ab".repeat(32);
   let issued: IssuedInviteFixture;
 
@@ -132,7 +132,7 @@ describe("invite link(§15-3 v2)", () => {
   it("assembly → parsing round-trips (parameter order follows the spec's listing order)", () => {
     const link = inviteLinkText("https://maruhi.example", issued);
     expect(link).toBe(
-      `https://maruhi.example/invite#v=2&i=${INVITE_ID}&k=${LINK_SEED_HEX}&p=${PROJECT_ID}&h=${"cd".repeat(32)}&s=7&iu=${inviter.userId}&ie=${inviter.encPubHex}&is=${inviter.sigPubHex}&r=member&sk=all&se=&il=octocat&sig=${issued.link.issueSignatureHex}`,
+      `https://maruhi.example/invite#v=3&i=${INVITE_ID}&k=${LINK_SEED_HEX}&p=${PROJECT_ID}&h=${"cd".repeat(32)}&s=7&iu=${inviter.userId}&ie=${inviter.encPubDigestHex}&is=${inviter.sigPubHex}&r=member&sk=all&se=&il=octocat&sig=${issued.link.issueSignatureHex}`,
     );
     const parsed = parseInviteAcceptInput(Redacted.make(link));
     if (parsed.kind !== "link") throw new Error(`expected link, got ${parsed.kind}`);
@@ -153,7 +153,7 @@ describe("invite link(§15-3 v2)", () => {
     ).toBe(link);
   });
 
-  it("rejects raw tokens, the old version (v=1), and missing v (no compatibility path)", () => {
+  it("rejects raw tokens, the old versions (v=1, v=2), and missing v (no compatibility path)", () => {
     expect(
       parseInviteAcceptInput(
         Redacted.make("maruhi_inv_Ab12Cd34Ef56Gh78Ij90Kl12Mn34Op56Qr78St9xY01"),
@@ -164,6 +164,11 @@ describe("invite link(§15-3 v2)", () => {
         Redacted.make(
           `https://maruhi.example/invite#v=1&t=maruhi_inv_Ab12Cd34Ef56Gh78Ij90Kl12Mn34Op56Qr78St9xY01&p=${PROJECT_ID}`,
         ),
+      ),
+    ).toEqual({ kind: "rejected", reason: "unsupported-version" });
+    expect(
+      parseInviteAcceptInput(
+        Redacted.make(inviteLinkText("https://maruhi.example", issued).replace("#v=3&", "#v=2&")),
       ),
     ).toEqual({ kind: "rejected", reason: "unsupported-version" });
     expect(
@@ -237,7 +242,7 @@ describe("maruhi invite create", () => {
         headSeq: body.headSeq,
         role: "member",
         inviterUserId: inviter.userId,
-        inviterEncPubHex: inviter.encPubHex,
+        inviterEncPubDigestHex: inviter.encPubDigestHex,
         inviterSigPubHex: inviter.sigPubHex,
         scopeKind: body.scopeKind,
         scopeEnvironmentIds: body.scopeEnvironmentIds.map(testEnvironmentId),
@@ -257,7 +262,7 @@ describe("maruhi invite create", () => {
       "scopeKind",
     ]);
 
-    const shown = env.logs.find((line) => line.startsWith(`${server.origin}/invite#v=2&`));
+    const shown = env.logs.find((line) => line.startsWith(`${server.origin}/invite#v=3&`));
     if (shown === undefined) throw new Error("link not shown");
     const parsed = parseInviteAcceptInput(Redacted.make(shown));
     if (parsed.kind !== "link") throw new Error("link did not parse");
@@ -306,7 +311,7 @@ describe("maruhi invite create", () => {
     expect(
       await runCli(["invite", "create", "--role", "member", "--github", "bob"], env.layer),
     ).toBe(0);
-    const shown = env.logs.find((line) => line.startsWith(`${server.origin}/invite#v=2&`));
+    const shown = env.logs.find((line) => line.startsWith(`${server.origin}/invite#v=3&`));
     const parsed = parseInviteAcceptInput(Redacted.make(shown ?? ""));
     if (parsed.kind !== "link") throw new Error("link did not parse");
     expect(parsed.link.inviterLogin).toBe("alice");
@@ -328,7 +333,7 @@ describe("maruhi invite create", () => {
       identityBacking: "none",
     });
     expect(await runCli(["invite", "create", "--role", "member"], env2.layer)).toBe(0);
-    const shown2 = env2.logs.find((line) => line.startsWith(`${server.origin}/invite#v=2&`));
+    const shown2 = env2.logs.find((line) => line.startsWith(`${server.origin}/invite#v=3&`));
     expect(shown2).not.toContain("&il=");
   });
 
@@ -401,7 +406,7 @@ describe("maruhi invite create", () => {
         headSeq: body.headSeq,
         role: "reader",
         inviterUserId: inviter.userId,
-        inviterEncPubHex: inviter.encPubHex,
+        inviterEncPubDigestHex: inviter.encPubDigestHex,
         inviterSigPubHex: inviter.sigPubHex,
         scopeKind: "listed",
         scopeEnvironmentIds: [testEnvironmentId("env-dev"), testEnvironmentId("env-staging")],
@@ -409,7 +414,7 @@ describe("maruhi invite create", () => {
       signatureHex: body.issueSignatureHex,
     });
     expect(verified.ok).toBe(true);
-    const shown = env.logs.find((line) => line.startsWith(`${server.origin}/invite#v=2&`));
+    const shown = env.logs.find((line) => line.startsWith(`${server.origin}/invite#v=3&`));
     const parsed = parseInviteAcceptInput(Redacted.make(shown ?? ""));
     if (parsed.kind !== "link") throw new Error("link did not parse");
     expect(parsed.link.scopeKind).toBe("listed");
@@ -561,7 +566,7 @@ describe("maruhi invite create", () => {
       expect(await runCli(["invite", "create", "--role", "member"], env.layer)).toBe(1);
       expect(env.errors.join("\n")).toContain("stdin, stdout, and stderr must all be terminals");
       expect(issueCalls).toHaveLength(0);
-      expect(env.logs.some((line) => line.includes("#v=2&"))).toBe(false);
+      expect(env.logs.some((line) => line.includes("#v=3&"))).toBe(false);
     }
   });
 
@@ -578,7 +583,7 @@ describe("maruhi invite create", () => {
     await writeFile(join(env.pinsDir, `${built.projectId}.json`), "{ broken");
 
     expect(await runCli(["invite", "create", "--role", "member"], env.layer)).toBe(0);
-    expect(env.logs.join("\n")).toContain("/invite#v=2&i=");
+    expect(env.logs.join("\n")).toContain("/invite#v=3&i=");
     expect(env.errors.join("\n")).toContain("could not save the issuance pin");
     expect(await readFile(join(env.pinsDir, `${built.projectId}.json`), "utf8")).toBe("{ broken");
   });
@@ -695,6 +700,7 @@ describe("maruhi invite accept", () => {
       headHashHex: HEAD_HASH,
       inviterUserId: inviter.userId,
       inviterKeyFingerprintHex: inviter.fingerprintHex,
+      inviterEncPubDigestHex: inviter.encPubDigestHex,
       inviterSigPubHex: inviter.sigPubHex,
       verifiedAtSeq: null,
     });
@@ -941,7 +947,7 @@ describe("maruhi invite accept", () => {
         env.layer,
       ),
     ).toBe(2);
-    expect(env.errors.join("\n")).toContain("Specify an invite link (…/invite#v=2&…)");
+    expect(env.errors.join("\n")).toContain("Specify an invite link (…/invite#v=3&…)");
 
     env.errors.length = 0;
     expect(
@@ -1120,6 +1126,7 @@ describe("maruhi invite accept", () => {
       headHashHex: "12".repeat(32),
       inviterUserId: "user-original-77",
       inviterKeyFingerprintHex: "34".repeat(16),
+      inviterEncPubDigestHex: "78".repeat(32),
       inviterSigPubHex: "56".repeat(32),
       verifiedAtSeq: 9,
     };
@@ -1154,6 +1161,7 @@ describe("maruhi invite accept", () => {
       headHashHex: HEAD_HASH,
       inviterUserId: inviter.userId,
       inviterKeyFingerprintHex: inviter.fingerprintHex,
+      inviterEncPubDigestHex: inviter.encPubDigestHex,
       inviterSigPubHex: inviter.sigPubHex,
       verifiedAtSeq: null,
     });
@@ -1439,7 +1447,7 @@ describe("verifyAcceptanceBlock (CRYPTO_SPEC §6.5)", () => {
         },
         acceptance: {
           inviteeUserId: testUserId("user-invitee-1111"),
-          inviteeEncPubHex: "00".repeat(32),
+          inviteeEncPubHex: "00".repeat(1216),
           inviteeSigPubHex: "00".repeat(32),
           signatureHex: "00".repeat(64),
           linkSignatureHex: "00".repeat(64),

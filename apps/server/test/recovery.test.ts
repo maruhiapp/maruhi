@@ -21,7 +21,7 @@ const NONCE_HEX = "0f".repeat(12);
 const CIPHERTEXT_HEX = "ab".repeat(64);
 
 function wrapBody(ciphertextHex: string = CIPHERTEXT_HEX): string {
-  return JSON.stringify({ suite: "maruhi/v1", nonceHex: NONCE_HEX, ciphertextHex });
+  return JSON.stringify({ suite: "maruhi/v2", nonceHex: NONCE_HEX, ciphertextHex });
 }
 
 async function putWrap(headers: Record<string, string>, ciphertextHex?: string): Promise<Response> {
@@ -41,7 +41,7 @@ describe("PUT /auth/recovery(§13-1 / §13-2)", () => {
     const get = await SELF.fetch(`${BASE}/auth/recovery`, { headers: bearer(token) });
     expect(get.status).toBe(200);
     const body = (await get.json()) as Record<string, unknown>;
-    expect(body["suite"]).toBe("maruhi/v1");
+    expect(body["suite"]).toBe("maruhi/v2");
     expect(body["nonceHex"]).toBe(NONCE_HEX);
     expect(body["ciphertextHex"]).toBe(CIPHERTEXT_HEX);
     expect(typeof body["updatedAtMs"]).toBe("number");
@@ -105,7 +105,7 @@ describe("PUT /auth/recovery(§13-1 / §13-2)", () => {
     const bad = await SELF.fetch(`${BASE}/auth/recovery`, {
       method: "PUT",
       headers: { ...JSON_HEADERS, ...bearer(token) },
-      body: JSON.stringify({ suite: "maruhi/v1", nonceHex: "0f", ciphertextHex: CIPHERTEXT_HEX }),
+      body: JSON.stringify({ suite: "maruhi/v2", nonceHex: "0f", ciphertextHex: CIPHERTEXT_HEX }),
     });
     expect(bad.status).toBe(400);
   });
@@ -178,7 +178,7 @@ describe("GET /auth/recovery(§13-2 / §13-3)", () => {
   it("rejects an unknown stored suite without consuming the fetch window", async () => {
     const token = await cliToken(515);
     expect((await putWrap(bearer(token))).status).toBe(204);
-    await env.DB.prepare("UPDATE recovery_wraps SET suite = 'maruhi/v2'").run();
+    await env.DB.prepare("UPDATE recovery_wraps SET suite = 'maruhi/v3'").run();
     const broken = await SELF.fetch(`${BASE}/auth/recovery`, { headers: bearer(token) });
     expect(broken.status).toBe(500);
     const row = await env.DB.prepare(

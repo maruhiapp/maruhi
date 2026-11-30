@@ -1,6 +1,6 @@
 {
-  "description": "AUDIT_SPEC §5.1 audit-head cumulative hash: row_digest = SHA-256 (LP of the fixed 17 columns; nullable columns are tagged byte strings 0x00 / 0x01 + value), h_n = SHA-256(LP(\"maruhi/v1/audit-head\", h_{n-1}, seq, row_digest)). h_0 = the empty string. h_{n-1} and row_digest go into LP as lowercase hex strings",
-  "domain": "maruhi/v1/audit-head",
+  "description": "AUDIT_SPEC §5.1 audit-head cumulative hash: row_digest = SHA-256 (LP of the fixed 17 columns; nullable columns are tagged byte strings 0x00 / 0x01 + value), h_n = SHA-256(LP(\"maruhi/v2/audit-head\", h_{n-1}, seq, row_digest)). h_0 = the empty string. h_{n-1} and row_digest go into LP as lowercase hex strings",
+  "domain": "maruhi/v2/audit-head",
   "row_columns_order": [
     "seq",
     "row_id",
@@ -43,7 +43,7 @@
         "payload": "{\"role\":\"owner\"}"
       },
       "expected_row_digest_hex": "cf6d9426493f5aeb073e3fdabd3982f3e0d13e38cf5c14a5d929e630be8bf8ff",
-      "expected_head_hash_hex": "5e477a5f15d5f90cb783b7e64bb762b2b50f86736d02da5be08e814e6ba6c7d3"
+      "expected_head_hash_hex": "090460cc6f369276eb64091a290541c1ec9d5e1b15451d3a480c9430620f0a1c"
     },
     {
       "row": {
@@ -66,7 +66,7 @@
         "payload": null
       },
       "expected_row_digest_hex": "49821daa6b022fe061931360c899286ce26ec94adbbff3f44d2908ec9b687c24",
-      "expected_head_hash_hex": "44d3f06a83b9ae70f7c7e3355b9b3e3b1ad62353f1e98ea869242c26a329db86"
+      "expected_head_hash_hex": "61081e78e34977e46072d7c1be03187f06d1ad82e6bb056018fa59bebf710300"
     },
     {
       "row": {
@@ -89,7 +89,7 @@
         "payload": "{\"note\":\"㊙ reencryption\",\"reencryption\":true}"
       },
       "expected_row_digest_hex": "a26962b1b663dfdec759c699714851056978338d0c01f8adf02ba3b36536126b",
-      "expected_head_hash_hex": "dd0140aa8c22670bded6c2258a4a6909acc4d6466c9b890ea2170f45f088fe7d"
+      "expected_head_hash_hex": "fbbbd3e5ef8d0d7c00f8aecf39a7cfca77cf8f1b4af3fd05b3a799ad06f4bd86"
     },
     {
       "row": {
@@ -112,7 +112,7 @@
         "payload": ""
       },
       "expected_row_digest_hex": "cff8e36b7c7cdd2acde60b3e5db0bb4071e1100d22149b8c89b646f0131fd6b0",
-      "expected_head_hash_hex": "8730aea81e3a6b5bb99245a6ab4d43de88be771d4272f79f43253f8ea093ac6e"
+      "expected_head_hash_hex": "8187a840da084afc2d4a8710350686f56e3a6fd49c13778a028b182de7aa77d8"
     }
   ],
   "null_vs_empty": {

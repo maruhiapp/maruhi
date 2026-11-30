@@ -28,7 +28,7 @@ describe("keychain record codecs", () => {
     expect(
       parseStoredToken(JSON.stringify({ token: "maruhi_pat_x", userId: "u1", tokenId: "t1" })),
     ).toBeNull();
-    expect(parseStoredMasterKey(JSON.stringify({ suite: "maruhi/v1" }))).toBeNull();
+    expect(parseStoredMasterKey(JSON.stringify({ suite: "maruhi/v2" }))).toBeNull();
   });
 
   it("keychain names are scoped by server origin (and userId)", () => {

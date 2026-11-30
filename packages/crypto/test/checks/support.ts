@@ -1,4 +1,11 @@
-import { decodeHex, encodeHex } from "../../src/index.ts";
+import {
+  type CryptoResult,
+  decodeHex,
+  encodeHex,
+  type EncryptionKeyPair,
+  exportEncryptionPublicKey,
+  importEncryptionPrivateSeed,
+} from "../../src/index.ts";
 
 export interface CheckResult {
   readonly name: string;
@@ -16,6 +23,25 @@ export function fromHex(s: string): Uint8Array {
     throw new Error(`test vector contains malformed hex: ${s.slice(0, 16)}…`);
   }
   return bytes;
+}
+
+export async function importVectorKeyPair(input: {
+  readonly publicKey: Uint8Array;
+  readonly privateKey: Uint8Array;
+  readonly extractable?: boolean;
+}): Promise<CryptoResult<EncryptionKeyPair>> {
+  const pair = await importEncryptionPrivateSeed({
+    seed: input.privateKey,
+    extractable: input.extractable ?? false,
+  });
+  if (!pair.ok) {
+    return pair;
+  }
+  const publicKey = await exportEncryptionPublicKey(pair.value.publicKey);
+  if (encodeHex(publicKey) !== encodeHex(input.publicKey)) {
+    return { ok: false, error: { kind: "InvalidInput", field: "vector public key" } };
+  }
+  return pair;
 }
 
 export class Checks {

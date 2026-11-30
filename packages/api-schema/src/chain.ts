@@ -2,7 +2,7 @@ import { EnvironmentIdSchema, KeyFingerprintHexSchema, UserIdSchema } from "@mar
 import type { ChainEntry, ProposableOperation } from "@maruhi/crypto";
 import { Schema } from "effect";
 
-import { PublicKeyHex, Sha256Hex, SignatureHex } from "./hex.ts";
+import { EncPubHex, PublicKeyHex, Sha256Hex, SignatureHex } from "./hex.ts";
 
 export const RoleSchema = Schema.Literals(["owner", "admin", "member", "reader"]);
 
@@ -27,11 +27,11 @@ const scopePayloadFields = {
   scopeEnvironmentIds: Schema.Array(EnvironmentIdSchema),
 };
 
-const GenesisPayloadSchema = Schema.Struct({ encPubHex: PublicKeyHex, sigPubHex: PublicKeyHex });
+const GenesisPayloadSchema = Schema.Struct({ encPubHex: EncPubHex, sigPubHex: PublicKeyHex });
 
 const AddMemberPayloadSchema = Schema.Struct({
   targetUserId: UserIdSchema,
-  encPubHex: PublicKeyHex,
+  encPubHex: EncPubHex,
   sigPubHex: PublicKeyHex,
   role: RoleSchema,
   ...scopePayloadFields,
@@ -115,7 +115,7 @@ const LeasePolicyIssuerSchema = Schema.Struct({
 });
 
 const GrantServerPayloadSchema = Schema.Struct({
-  serverEncPubHex: PublicKeyHex,
+  serverEncPubHex: EncPubHex,
   serverKeyFingerprintHex: KeyFingerprintHexSchema,
   scopeEnvironmentIds: Schema.Array(EnvironmentIdSchema),
   leasePolicy: Schema.Array(LeasePolicyIssuerSchema),
@@ -177,7 +177,7 @@ const SetApprovalPolicyEntrySchema = Schema.Struct({
 });
 
 const AddDevicePayloadSchema = Schema.Struct({
-  encPubHex: PublicKeyHex,
+  encPubHex: EncPubHex,
   sigPubHex: PublicKeyHex,
   roleCap: RoleSchema,
   ...scopePayloadFields,

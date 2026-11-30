@@ -32,6 +32,7 @@ import {
 import { formatRecoveryCode } from "../src/reserve.package/recovery-code.ts";
 import { buildChildEnvironment } from "../src/run.ts";
 import { makeTestEnv, seedConfig } from "./support/env.ts";
+import { loadedRecord } from "./support/ledger.ts";
 import { type MockHandler, MockServer, onEndpoint } from "./support/server.ts";
 
 const describeSocket = platform() === "win32" ? describe.skip : describe;
@@ -659,10 +660,8 @@ describeSocket("maruhi agent status", () => {
       agent.set(
         masterKeyEntryName("https://maruhi.test", testUserId("user-0001")),
         JSON.stringify({
-          suite: "maruhi/v1",
-          encPubHex: "zz",
+          suite: "maruhi/v2",
           encSkHex: "zz",
-          sigPubHex: "zz",
           sigSkSeedHex: "zz",
         }),
       ),
@@ -711,10 +710,8 @@ describeSocket("maruhi agent status", () => {
 
 function storedMasterRecord(user: GeneratedIdentity): StoredMasterKey {
   return {
-    suite: "maruhi/v1",
-    encPubHex: user.encPubHex,
+    suite: "maruhi/v2",
     encSkHex: Redacted.make(user.encSkHex),
-    sigPubHex: user.sigPubHex,
     sigSkSeedHex: Redacted.make(user.sigSkSeedHex),
   };
 }
@@ -735,7 +732,7 @@ async function wrappedBlobHandler(
   const handler = onEndpoint("auth.recoveryGet", () => ({
     status: 200,
     json: {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       nonceHex: Buffer.from(wrapped.value.nonce).toString("hex"),
       ciphertextHex: Buffer.from(wrapped.value.ciphertext).toString("hex"),
       updatedAtMs: 1754006400000,
@@ -781,8 +778,9 @@ describeSocket("key recover lands in memory inside an agent session", () => {
     const stored = await Effect.runPromise(
       agent.get(masterKeyEntryName(maruhi.origin, user.userId)),
     );
-    const device = parseStoredMasterKey(stored ?? "");
-    if (device === null) throw new Error("expected the new device key in the agent");
+    const parsed = parseStoredMasterKey(stored ?? "");
+    if (parsed === null) throw new Error("expected the new device key in the agent");
+    const device = await loadedRecord(parsed);
     expect(device.encPubHex).not.toBe(user.encPubHex);
     expect(serializeStoredMasterKey(device)).not.toBe(
       serializeStoredMasterKey(storedMasterRecord(user)),

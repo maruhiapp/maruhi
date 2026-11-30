@@ -22,7 +22,7 @@ const hashOf = (seq: number): string => seq.toString(16).padStart(64, "0");
 function entry(seq: number, actor: typeof PROPOSER, operation: ChainOperation): ChainEntry {
   return {
     ...operation,
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     seq,
     prevHashHex: hashOf(seq - 1),
     actor,

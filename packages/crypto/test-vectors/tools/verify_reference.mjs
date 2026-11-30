@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 
+import { XWing } from "@hpke/hybridkem-x-wing";
+import * as noble from "@panva/hpke-noble";
 import * as HPKE from "hpke";
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../${name}`, import.meta.url), "utf8"));
@@ -20,6 +22,13 @@ const chainKeyFor = (chain, userId, fingerprintHex) =>
 const fromHex = (h) => Uint8Array.from(h.match(/.{2}/g) ?? [], (b) => Number.parseInt(b, 16));
 const toHex = (u8) => [...u8].map((b) => b.toString(16).padStart(2, "0")).join("");
 const sha256Bytes = async (u8) => new Uint8Array(await crypto.subtle.digest("SHA-256", u8));
+const xwingSuite = () =>
+  new HPKE.CipherSuite(noble.KEM_MLKEM768_X25519, noble.KDF_HKDF_SHA256, noble.AEAD_AES_256_GCM);
+const userFingerprintHex = async (encPubHex, sigPubHex) => {
+  const encDigest = await sha256Bytes(fromHex(encPubHex));
+  const cat = new Uint8Array([...encDigest, ...fromHex(sigPubHex)]);
+  return toHex((await sha256Bytes(cat)).slice(0, 16));
+};
 
 function lpEncode(fields) {
   const parts = [];
@@ -107,7 +116,7 @@ function envValuesDigestInput(entries) {
     return ba.length - bb.length;
   });
   return lpEncode([
-    "maruhi/v1/env-values-digest",
+    "maruhi/v2/env-values-digest",
     ...ordered.map((v) => lpEncode([v.variable_id, v.version, v.value_sig_hash_hex])),
   ]);
 }
@@ -288,21 +297,31 @@ async function aesGcmDecrypt(keyHex, nonceHex, aadHex, ctHex) {
     check(`chain seq ${e.seq}: entry hash`, hash === e.entry_hash_hex);
     prevHash = hash;
   }
+  const xwing = new XWing();
+  const checkXWingKey = async (label, k) => {
+    const pair = await xwing.generateKeyPairDerand(fromHex(k.enc_sk_seed_hex));
+    const pub = new Uint8Array(await xwing.serializePublicKey(pair.publicKey));
+    check(`${label}: X-Wing enc key from its seed (hpke-js)`, toHex(pub) === k.enc_pub_hex);
+  };
   for (const [uid, k] of Object.entries(doc.keys)) {
-    const cat = new Uint8Array([...fromHex(k.enc_pub_hex), ...fromHex(k.sig_pub_hex)]);
-    const fp = (await sha256(cat)).slice(0, 32);
+    const fp = await userFingerprintHex(k.enc_pub_hex, k.sig_pub_hex);
     check(`chain: fingerprint ${uid}`, fp === k.key_fingerprint_hex);
+    check(
+      `chain: enc digest ${uid}`,
+      (await sha256(fromHex(k.enc_pub_hex))) === k.enc_pub_digest_hex,
+    );
+    await checkXWingKey(`chain: ${uid}`, k);
   }
   for (const [chainName, ext] of Object.entries(doc.extended_chains ?? {})) {
     for (const [uid, k] of Object.entries(ext.keys ?? {})) {
-      const cat = new Uint8Array([...fromHex(k.enc_pub_hex), ...fromHex(k.sig_pub_hex)]);
-      const fp = (await sha256(cat)).slice(0, 32);
+      const fp = await userFingerprintHex(k.enc_pub_hex, k.sig_pub_hex);
       check(`chain extended ${chainName}: fingerprint ${uid}`, fp === k.key_fingerprint_hex);
     }
   }
   {
     const fp = (await sha256(fromHex(doc.server_key.enc_pub_hex))).slice(0, 32);
     check("chain: server key fingerprint", fp === doc.server_key.key_fingerprint_hex);
+    await checkXWingKey("chain: server key", doc.server_key);
   }
   {
     const e7 = doc.entries.find((e) => e.op === "grant_server");
@@ -495,7 +514,7 @@ async function aesGcmDecrypt(keyHex, nonceHex, aadHex, ctHex) {
     for (const [environmentId, perEnv] of Object.entries(doc.environment_deks)) {
       for (const [epoch, info] of Object.entries(perEnv)) {
         const computed = await sha256(
-          lpEncode(["maruhi/v1/dek-commit", projectId, environmentId, epoch, info.dek_hex]),
+          lpEncode(["maruhi/v2/dek-commit", projectId, environmentId, epoch, info.dek_hex]),
         );
         check(
           `chain: dek commitment ${environmentId}#${epoch}`,
@@ -837,7 +856,7 @@ async function aesGcmDecrypt(keyHex, nonceHex, aadHex, ctHex) {
       ctx.head_seq,
       ctx.role,
       ctx.inviter_user_id,
-      ctx.inviter_enc_pub_hex,
+      ctx.inviter_enc_pub_digest_hex,
       ctx.inviter_sig_pub_hex,
       ctx.scope_kind,
       ctx.scope_environments_lp_hex,
@@ -854,7 +873,7 @@ async function aesGcmDecrypt(keyHex, nonceHex, aadHex, ctHex) {
   check(
     "invite-issue-sig: inviter is the chain owner and head is the canonical head",
     base.inviter_sig_pub_hex === chain.keys["user-owner-0001"].sig_pub_hex &&
-      base.inviter_enc_pub_hex === chain.keys["user-owner-0001"].enc_pub_hex &&
+      base.inviter_enc_pub_digest_hex === chain.keys["user-owner-0001"].enc_pub_digest_hex &&
       base.head_hash_hex === head.entry_hash_hex &&
       base.head_seq === head.seq &&
       base.link_pub_hex === doc.link_key.pub_hex,
@@ -1473,7 +1492,7 @@ async function aesGcmDecrypt(keyHex, nonceHex, aadHex, ctHex) {
       ? entries.toSorted((a, b) => byteCompare(a.variable_id, b.variable_id))
       : entries;
     return lpEncode([
-      "maruhi/v1/env-manifest-vars",
+      "maruhi/v2/env-manifest-vars",
       ...ordered.map((e) => lpEncode(DIGEST_ENTRY_FIELDS_ORDER.map((key) => e[key]))),
     ]);
   };
@@ -1649,7 +1668,7 @@ async function aesGcmDecrypt(keyHex, nonceHex, aadHex, ctHex) {
     "payload",
   ];
   check("audit-head: column order matches spec", sameOrder(doc.row_columns_order, COLUMNS));
-  check("audit-head: domain embeds suite", doc.domain === "maruhi/v1/audit-head");
+  check("audit-head: domain embeds suite", doc.domain === "maruhi/v2/audit-head");
   check("audit-head: initial head is the empty string", doc.initial_head === "");
   const rowDigest = async (row) =>
     sha256(
@@ -1707,7 +1726,7 @@ async function aesGcmDecrypt(keyHex, nonceHex, aadHex, ctHex) {
     ),
   );
   check("recovery: KEK derivation (salt empty)", toHex(kek) === base.kek_hex);
-  const aad = lpEncode(["maruhi/v1/recovery-wrap", base.user_id]);
+  const aad = lpEncode(["maruhi/v2/recovery-wrap", base.user_id]);
   check("recovery: aad reconstruction", toHex(aad) === base.aad_hex);
   const pt = await aesGcmDecrypt(base.kek_hex, base.nonce_hex, base.aad_hex, base.ciphertext_hex);
   check("recovery: basic decrypt", toHex(pt) === base.master_secret_blob_hex);
@@ -1729,11 +1748,7 @@ async function aesGcmDecrypt(keyHex, nonceHex, aadHex, ctHex) {
 
 {
   const doc = read("dek-wrap.json");
-  const suite = new HPKE.CipherSuite(
-    HPKE.KEM_DHKEM_X25519_HKDF_SHA256,
-    HPKE.KDF_HKDF_SHA256,
-    HPKE.AEAD_AES_256_GCM,
-  );
+  const suite = xwingSuite();
   const keyPairs = {
     basic: {
       privateKey: await suite.DeserializePrivateKey(fromHex(doc.recipient_keypair.skRm_hex), false),
@@ -1794,11 +1809,7 @@ async function aesGcmDecrypt(keyHex, nonceHex, aadHex, ctHex) {
 {
   const doc = read("lease-wrap.json");
   const dekWrap = read("dek-wrap.json");
-  const suite = new HPKE.CipherSuite(
-    HPKE.KEM_DHKEM_X25519_HKDF_SHA256,
-    HPKE.KDF_HKDF_SHA256,
-    HPKE.AEAD_AES_256_GCM,
-  );
+  const suite = xwingSuite();
   const workloadKeyPair = {
     privateKey: await suite.DeserializePrivateKey(fromHex(doc.workload_keypair.skWm_hex), false),
     publicKey: await suite.DeserializePublicKey(fromHex(doc.workload_keypair.pkWm_hex)),
@@ -1822,7 +1833,7 @@ async function aesGcmDecrypt(keyHex, nonceHex, aadHex, ctHex) {
     );
     check(
       "lease-wrap: claims_digest domain embeds suite",
-      doc.claims.domain === "maruhi/v1/lease-claims",
+      doc.claims.domain === "maruhi/v2/lease-claims",
     );
   }
 
@@ -1844,7 +1855,7 @@ async function aesGcmDecrypt(keyHex, nonceHex, aadHex, ctHex) {
       toHex(lpEncode([v.domain, v.project_id, v.environment_id, v.epoch, v.claims_digest_hex])) ===
         v.info_hex,
     );
-    check(`lease-wrap: ${v.name} domain embeds suite`, v.domain === "maruhi/v1/lease-wrap");
+    check(`lease-wrap: ${v.name} domain embeds suite`, v.domain === "maruhi/v2/lease-wrap");
     const dek = await suite.Open(workloadKeyPair, fromHex(v.enc_hex), fromHex(v.ciphertext_hex), {
       info: fromHex(v.info_hex),
       aad: fromHex(v.aad_hex),
@@ -1872,11 +1883,7 @@ async function aesGcmDecrypt(keyHex, nonceHex, aadHex, ctHex) {
 {
   const doc = read("sealed-value.json");
   const dekWrap = read("dek-wrap.json");
-  const suite = new HPKE.CipherSuite(
-    HPKE.KEM_DHKEM_X25519_HKDF_SHA256,
-    HPKE.KDF_HKDF_SHA256,
-    HPKE.AEAD_AES_256_GCM,
-  );
+  const suite = xwingSuite();
   const recipientKeyPair = {
     privateKey: await suite.DeserializePrivateKey(
       fromHex(dekWrap.recipient_keypair.skRm_hex),
@@ -1914,7 +1921,7 @@ async function aesGcmDecrypt(keyHex, nonceHex, aadHex, ctHex) {
         ]),
       ) === v.info_hex,
     );
-    check(`sealed-value: ${v.name} domain embeds suite`, v.domain === "maruhi/v1/sealed-value");
+    check(`sealed-value: ${v.name} domain embeds suite`, v.domain === "maruhi/v2/sealed-value");
     const opened = await suite.Open(
       recipientKeyPair,
       fromHex(v.enc_hex),
@@ -2020,12 +2027,10 @@ const holdsEncKeyOf = (person, grant) =>
   for (const [name, fixture] of Object.entries(doc.fixtures)) {
     for (const person of fixture.members) {
       for (const device of person.devices) {
-        const fingerprint = (
-          await sha256Bytes(fromHex(device.enc_pub_hex + device.sig_pub_hex))
-        ).slice(0, 16);
+        const fingerprint = await userFingerprintHex(device.enc_pub_hex, device.sig_pub_hex);
         check(
           `recipient-sets ${name}: ${device.label} fingerprint (§3)`,
-          toHex(fingerprint) === device.key_fingerprint_hex,
+          fingerprint === device.key_fingerprint_hex,
         );
       }
     }
@@ -2108,13 +2113,13 @@ const holdsEncKeyOf = (person, grant) =>
   const doc = read("master-key-wrap.json");
   const recovery = read("recovery-wrap.json");
   const sha256 = sha256Bytes;
-  const MASTER_WRAP_DOMAIN = "maruhi/v1/master-wrap";
+  const MASTER_WRAP_DOMAIN = "maruhi/v2/master-wrap";
   const masterAad = (kind, ref, mode) =>
     lpEncode([MASTER_WRAP_DOMAIN, doc.user_id, kind, ref, mode]);
   const guardianInfo = (groupId, mode, index, guardian) =>
-    lpEncode(["maruhi/v1/guardian-wrap", doc.user_id, groupId, mode, index, guardian]);
+    lpEncode(["maruhi/v2/guardian-wrap", doc.user_id, groupId, mode, index, guardian]);
   const handoffInfo = (requestId, source, index, approver) =>
-    lpEncode(["maruhi/v1/handoff-wrap", doc.user_id, requestId, source, index, approver]);
+    lpEncode(["maruhi/v2/handoff-wrap", doc.user_id, requestId, source, index, approver]);
   const xorHex = (...hexes) => {
     const arrays = hexes.map(fromHex);
     const out = new Uint8Array(arrays[0].length);
@@ -2157,11 +2162,7 @@ const holdsEncKeyOf = (person, grant) =>
     );
     check("master-wrap: passkey decrypt == B", toHex(pt) === doc.master_secret_blob_hex);
   }
-  const suite = new HPKE.CipherSuite(
-    HPKE.KEM_DHKEM_X25519_HKDF_SHA256,
-    HPKE.KDF_HKDF_SHA256,
-    HPKE.AEAD_AES_256_GCM,
-  );
+  const suite = xwingSuite();
   const keyPairOf = async (k) => ({
     privateKey: await suite.DeserializePrivateKey(fromHex(k.sk_hex), false),
     publicKey: await suite.DeserializePublicKey(fromHex(k.pk_hex)),
@@ -2222,8 +2223,17 @@ const holdsEncKeyOf = (person, grant) =>
       "master-wrap: handoff request_id",
       toHex(await sha256(lp)) === doc.handoff.request_id_hex,
     );
-    const checksum = (await sha256(pk)).slice(0, 4);
+    const digest = await sha256(lp);
+    const checksum = (await sha256(digest)).slice(0, 4);
     check("master-wrap: handoff code checksum", toHex(checksum) === doc.handoff.code.checksum_hex);
+    check(
+      "master-wrap: handoff code payload == D || checksum",
+      doc.handoff.code.payload_hex === `${toHex(digest)}${toHex(checksum)}`,
+    );
+    check(
+      "master-wrap: handoff E.pub is the ephemeral key",
+      toHex(pk) === doc.ephemeral_keypair.pk_hex,
+    );
     const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
     const payload = fromHex(doc.handoff.code.payload_hex);
     let bits = 0;
@@ -2279,7 +2289,13 @@ const holdsEncKeyOf = (person, grant) =>
     const base = vectorByName(n.base);
     let failed = false;
     try {
-      if (n.code_symbols !== undefined) {
+      if (n.served_ephemeral_pub_hex !== undefined) {
+        const served = await sha256(
+          lpEncode([doc.handoff.request_id_domain, n.served_ephemeral_pub_hex]),
+        );
+        if (n.code_symbols !== doc.handoff.code.symbols) throw new Error("code");
+        if (toHex(served) !== doc.handoff.request_id_hex) throw new Error("relay");
+      } else if (n.code_symbols !== undefined) {
         const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
         if (n.code_symbols.length !== 58) throw new Error("length");
         const out = new Uint8Array(36);
@@ -2329,6 +2345,85 @@ const holdsEncKeyOf = (person, grant) =>
       failed = true;
     }
     check(`master-wrap negative: ${n.name}`, failed === n.must_fail);
+  }
+}
+
+{
+  const kat = JSON.parse(
+    readFileSync(
+      new URL("../hpke/xwing-draft-connolly-cfrg-xwing-kem-11.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  const suite = xwingSuite();
+  const hpkeJs = new XWing();
+  for (const [i, v] of kat.entries()) {
+    const pk = await suite.SerializePublicKey(await suite.DeserializePublicKey(fromHex(v.pk)));
+    check(`xwing-kat ${i}: sk is the seed`, v.sk === v.seed);
+    const derived = await hpkeJs.generateKeyPairDerand(fromHex(v.seed));
+    check(
+      `xwing-kat ${i}: hpke-js seed -> pk`,
+      toHex(new Uint8Array(await hpkeJs.serializePublicKey(derived.publicKey))) === v.pk &&
+        toHex(pk) === v.pk,
+    );
+    const encap = await hpkeJs.encap({
+      recipientPublicKey: derived.publicKey,
+      ekm: fromHex(v.eseed),
+    });
+    check(
+      `xwing-kat ${i}: hpke-js encap(eseed) -> ct, ss`,
+      toHex(new Uint8Array(encap.enc)) === v.ct &&
+        toHex(new Uint8Array(encap.sharedSecret)) === v.ss,
+    );
+    const nobleKem = noble.KEM_MLKEM768_X25519();
+    const opened = await nobleKem.Decap(
+      fromHex(v.ct),
+      await nobleKem.DeserializePrivateKey(fromHex(v.seed), false),
+      undefined,
+    );
+    check(`xwing-kat ${i}: hpke-noble decap(ct) == ss`, toHex(opened) === v.ss);
+  }
+  const pq = JSON.parse(
+    readFileSync(
+      new URL(
+        "../hpke/hpke-pq-draft05-base-mlkem768x25519-hkdfsha256-chacha20poly1305.json",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
+  for (const v of pq) {
+    const s = new HPKE.CipherSuite(
+      noble.KEM_MLKEM768_X25519,
+      noble.KDF_HKDF_SHA256,
+      noble.AEAD_ChaCha20Poly1305,
+    );
+    const derived = await s.DeriveKeyPair(fromHex(v.ikmR), true);
+    check(
+      "hpke-pq: DeriveKeyPair(ikmR) == (skRm, pkRm)",
+      toHex(await s.SerializePrivateKey(derived.privateKey)) === v.skRm &&
+        toHex(await s.SerializePublicKey(derived.publicKey)) === v.pkRm,
+    );
+    const pair = {
+      privateKey: await s.DeserializePrivateKey(fromHex(v.skRm), false),
+      publicKey: await s.DeserializePublicKey(fromHex(v.pkRm)),
+    };
+    let allOpened = true;
+    const recipient = await s.SetupRecipient(pair, fromHex(v.enc), { info: fromHex(v.info) });
+    for (const e of v.encryptions) {
+      const pt = await recipient.Open(fromHex(e.ct), fromHex(e.aad));
+      allOpened &&= toHex(pt) === e.pt;
+    }
+    check("hpke-pq: hpke-noble Open of every encryption", allOpened);
+    const encap = await new XWing().encap({
+      recipientPublicKey: await new XWing().deserializePublicKey(fromHex(v.pkRm)),
+      ekm: fromHex(v.ikmE),
+    });
+    check(
+      "hpke-pq: hpke-js encap(ikmE) -> enc, shared_secret",
+      toHex(new Uint8Array(encap.enc)) === v.enc &&
+        toHex(new Uint8Array(encap.sharedSecret)) === v.shared_secret,
+    );
   }
 }
 

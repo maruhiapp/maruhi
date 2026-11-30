@@ -148,7 +148,7 @@ describe("minting a KeyFingerprintHex", () => {
   });
 
   it("computes a server key's fingerprint from its public key (CRYPTO_SPEC §9)", async () => {
-    const serverEncPub = hex("5a".repeat(32));
+    const serverEncPub = hex("5a".repeat(1216));
     const expected = await computeServerKeyFingerprint(serverEncPub);
     if (!expected.ok) {
       throw new Error("server fingerprint failed");

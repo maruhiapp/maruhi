@@ -18,6 +18,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { DataRejection } from "../src/data.package/index.ts";
 import { dataRejectionError, unwrapDataOutcome } from "../src/data.package/index.ts";
+import { checkWrapRequestCount } from "../src/dek-wraps.ts";
 import {
   MAX_ACTIVE_ENVIRONMENTS,
   MAX_ACTIVE_VARIABLES_PER_ENVIRONMENT,
@@ -69,13 +70,13 @@ describe("suite persistence and the wire (§12-2 / CRYPTO_SPEC §2 design princi
       "SELECT suite FROM variable_versions WHERE environment_id = ?",
       ENV,
     );
-    expect(versionRows.map((row) => row["suite"])).toEqual(["maruhi/v1"]);
+    expect(versionRows.map((row) => row["suite"])).toEqual(["maruhi/v2"]);
     const wrapRows = await queryProjectDo(
       projectId,
       "SELECT DISTINCT suite FROM dek_wraps WHERE environment_id = ?",
       ENV,
     );
-    expect(wrapRows.map((row) => row["suite"])).toEqual(["maruhi/v1"]);
+    expect(wrapRows.map((row) => row["suite"])).toEqual(["maruhi/v2"]);
 
     const pull = await requestJson("GET", `/environments/${ENV}/pull`, token(READER));
     expect(pull.status).toBe(200);
@@ -83,11 +84,11 @@ describe("suite persistence and the wire (§12-2 / CRYPTO_SPEC §2 design princi
       variables: { value: { suite: string } }[];
       deks: { suite: string }[];
     };
-    expect(body.variables[0]?.value.suite).toBe("maruhi/v1");
-    expect(body.deks[0]?.suite).toBe("maruhi/v1");
+    expect(body.variables[0]?.value.suite).toBe("maruhi/v2");
+    expect(body.deks[0]?.suite).toBe("maruhi/v2");
     const mine = await requestJson("GET", `/environments/${ENV}/deks`, token(READER));
     const mineBody = (await mine.json()) as { deks: { suite: string }[] };
-    expect(mineBody.deks[0]?.suite).toBe("maruhi/v1");
+    expect(mineBody.deks[0]?.suite).toBe("maruhi/v2");
   });
 
   it("rejects wraps without a suite or with an unpinned suite (400 Schema)", async () => {
@@ -119,7 +120,7 @@ describe("suite persistence and the wire (§12-2 / CRYPTO_SPEC §2 design princi
     expect(missing.status).toBe(400);
     const wrong = await requestJson("POST", "/environments", token(OWNER), {
       ...compositeBase,
-      deks: base.map((wrap) => ({ ...wrap, suite: "maruhi/v2" })),
+      deks: base.map((wrap) => ({ ...wrap, suite: "maruhi/v3" })),
     });
     expect(wrong.status).toBe(400);
   });
@@ -202,26 +203,28 @@ describe("quantity policy (the rest of §12-8: environment / variable / wrap cou
     });
   });
 
-  it("caps DEK wraps per request (422 dek-wraps-per-request)", async () => {
+  it("caps DEK wraps per request (422 dek-wraps-per-request; at maruhi/v2 sizes the body cap answers 413 first)", async () => {
+    expect(checkWrapRequestCount(MAX_DEK_WRAPS_PER_REQUEST)).toBeNull();
+    expect(checkWrapRequestCount(MAX_DEK_WRAPS_PER_REQUEST + 1)).toEqual({
+      kind: "limit-exceeded",
+      resource: "dek-wraps-per-request",
+      limit: MAX_DEK_WRAPS_PER_REQUEST,
+    });
     await createEnvironmentOk(fixture, ENV, "App");
     const deks = Array.from({ length: MAX_DEK_WRAPS_PER_REQUEST + 1 }, (_v, index) => ({
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       epoch: 1,
       recipientClass: "member" as const,
       recipientUserId: `u${index}`,
-      recipientEncPubHex: "ab".repeat(32),
-      encHex: "cd".repeat(32),
+      recipientEncPubHex: "ab".repeat(1216),
+      encHex: "cd".repeat(1120),
       ciphertextHex: "ef".repeat(48),
       signatureHex: "00".repeat(64),
     }));
     const response = await requestJson("POST", `/environments/${ENV}/deks`, token(MEMBER), {
       deks,
     });
-    expect(response.status).toBe(422);
-    await expect(response.json()).resolves.toMatchObject({
-      resource: "dek-wraps-per-request",
-      limit: MAX_DEK_WRAPS_PER_REQUEST,
-    });
+    expect(response.status).toBe(413);
   });
 
   it("caps cumulative dek-wrap rows across every insertion path (422 §12-8, unit + plumbing)", async () => {
@@ -235,7 +238,7 @@ describe("quantity policy (the rest of §12-8: environment / variable / wrap cou
        INSERT INTO dek_wraps
          (environment_id, epoch, recipient_user_id, suite, recipient_enc_pub_hex, enc_hex, ciphertext_hex,
           signature_hex, signer_user_id, signer_key_fingerprint, created_at)
-       SELECT 'env-wrap-seed', n, 'u-seed', 'maruhi/v1', '', '', '', '', '', '', 0 FROM seq`,
+       SELECT 'env-wrap-seed', n, 'u-seed', 'maruhi/v2', '', '', '', '', '', '', 0 FROM seq`,
       MAX_PROJECT_DEK_WRAP_ROWS - 3,
     );
 
@@ -287,7 +290,7 @@ describe("quantity policy (the rest of §12-8: environment / variable / wrap cou
       `INSERT INTO dek_wraps
          (environment_id, epoch, recipient_user_id, suite, recipient_enc_pub_hex, enc_hex, ciphertext_hex,
           signature_hex, signer_user_id, signer_key_fingerprint, created_at)
-       VALUES ('env-wrap-seed', 0, 'u-seed-extra', 'maruhi/v1', '', '', '', '', '', '', 0)`,
+       VALUES ('env-wrap-seed', 0, 'u-seed-extra', 'maruhi/v2', '', '', '', '', '', '', 0)`,
     );
     const complete = await wrapDekForAll({
       projectId,
@@ -354,7 +357,7 @@ describe("judgment order and the Schema boundary (§12-3 / §12-2)", () => {
         parentHeadHashHex: bad,
         entry,
         statement: {
-          suite: "maruhi/v1",
+          suite: "maruhi/v2",
           environmentId: "env-head-form",
           name: "HeadForm",
           status: "active",
@@ -390,7 +393,7 @@ describe("judgment order and the Schema boundary (§12-3 / §12-2)", () => {
         parentHeadHashHex: fixture.head.hashHex,
         entry,
         statement: {
-          suite: "maruhi/v1",
+          suite: "maruhi/v2",
           environmentId: badId,
           name: `Bad-${badId.length}`,
           status: "active",
@@ -406,7 +409,7 @@ describe("judgment order and the Schema boundary (§12-3 / §12-2)", () => {
     }
     const base = unsignedPayload(aadFor(1, 1));
     const badPayloads = [
-      { ...base, suite: "maruhi/v2" },
+      { ...base, suite: "maruhi/v3" },
       { ...base, nonceHex: "AB".repeat(12) },
       { ...base, ciphertextHex: "ab".repeat(15) },
       { ...base, signatureHex: "AB".repeat(64) },
@@ -458,7 +461,7 @@ describe("deriving the error contract from declarations (data-http.ts unwrapData
               kind: "dek-wrap-exists",
               epoch: 2,
               recipientUserId: READER,
-              storedRecipientEncPubHex: "ab".repeat(32),
+              storedRecipientEncPubHex: "ab".repeat(1216),
             }),
             testProjectId(projectId),
             endpoint,
@@ -469,7 +472,7 @@ describe("deriving the error contract from declarations (data-http.ts unwrapData
       expect(error).toMatchObject({
         epoch: 2,
         recipientUserId: READER,
-        storedRecipientEncPubHex: "ab".repeat(32),
+        storedRecipientEncPubHex: "ab".repeat(1216),
       });
     }
   });
@@ -563,7 +566,7 @@ describe("deriving the error contract from declarations (data-http.ts unwrapData
       kind: "dek-wrap-exists",
       epoch: 2,
       recipientUserId: READER,
-      storedRecipientEncPubHex: "ab".repeat(32),
+      storedRecipientEncPubHex: "ab".repeat(1216),
     },
     "dek-wrap-not-found": { kind: "dek-wrap-not-found", epoch: 2, recipientUserId: READER },
     "rotation-flag-not-found": {

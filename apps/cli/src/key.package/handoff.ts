@@ -3,6 +3,7 @@ import {
   computeHandoffRequestId,
   decodeHex,
   encodeHandoffCode,
+  encodeHex,
   type EncryptionKeyPair,
   exportEncryptionPublicKey,
   generateEncryptionKeyPair,
@@ -162,6 +163,7 @@ const recoverBlob = Effect.fn("handoff.recoverBlob")(function* (input: {
 
 interface HandoffRequest {
   readonly ephemeral: EncryptionKeyPair;
+  readonly ephemeralPubHex: string;
   readonly code: string;
   readonly requestId: string;
 }
@@ -176,13 +178,13 @@ const newHandoffRequest = Effect.fn("handoff.newHandoffRequest")(function* (): E
   const publicKey = yield* cryptoPromise("exportEncryptionPublicKey", () =>
     exportEncryptionPublicKey(ephemeral.publicKey),
   ).pipe(Effect.mapError(() => cliError("Failed to export the handoff key (crypto error)")));
-  const code = yield* cryptoEffect(() => encodeHandoffCode(publicKey)).pipe(
-    Effect.mapError(() => cliError("Failed to derive the handoff code")),
-  );
   const requestId = yield* cryptoEffect(() => computeHandoffRequestId(publicKey)).pipe(
     Effect.mapError(() => cliError("Failed to derive the handoff code")),
   );
-  return { ephemeral, code, requestId };
+  const code = yield* cryptoEffect(() => encodeHandoffCode(requestId)).pipe(
+    Effect.mapError(() => cliError("Failed to derive the handoff code")),
+  );
+  return { ephemeral, ephemeralPubHex: encodeHex(publicKey), code, requestId };
 });
 
 const announceCode = Effect.fn("handoff.announceCode")(function* (
@@ -191,7 +193,7 @@ const announceCode = Effect.fn("handoff.announceCode")(function* (
   groups: readonly GroupSummary[],
 ): Effect.fn.Return<void> {
   yield* io.logError("");
-  yield* io.logError("Handoff code (this is a public key, not a secret):");
+  yield* io.logError("Handoff code (a digest of a public key, not a secret):");
   yield* io.logError("");
   yield* io.logError(`    ${code}`);
   yield* io.logError("");
@@ -262,7 +264,9 @@ export const requestHandoffReserve = Effect.fn("handoff.requestHandoffReserve")(
   }
   const request = yield* newHandoffRequest();
   const created = yield* input.client.keyWraps
-    .handoffCreate({ payload: { requestId: request.requestId } })
+    .handoffCreate({
+      payload: { requestId: request.requestId, ephemeralPubHex: request.ephemeralPubHex },
+    })
     .pipe(
       Effect.catchTag("KeyWrapRateLimited", (error) =>
         Effect.fail(

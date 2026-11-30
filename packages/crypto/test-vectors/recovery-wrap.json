@@ -1,5 +1,5 @@
 {
-  "description": "CRYPTO_SPEC §8: KEK = HKDF-SHA256(recovery_secret, salt=empty, info=\"maruhi/v1/recovery\"), AES-256-GCM wrap (AAD = LP(\"maruhi/v1/recovery-wrap\", user_id))",
+  "description": "CRYPTO_SPEC §8: KEK = HKDF-SHA256(recovery_secret, salt=empty, info=\"maruhi/v2/recovery\"), AES-256-GCM wrap (AAD = LP(\"maruhi/v2/recovery-wrap\", user_id))",
   "vectors": [
     {
       "name": "basic",
@@ -7,34 +7,34 @@
       "user_id": "user-owner-0001",
       "hkdf": {
         "salt": "",
-        "info_utf8": "maruhi/v1/recovery",
+        "info_utf8": "maruhi/v2/recovery",
         "length": 32
       },
-      "kek_hex": "4802ba2be1d52222298dabf36db13d6cd6f5a14143e4fa9b9f98f9914adf68e1",
+      "kek_hex": "c0394c75c4732b1b58658ca7dc9dace7cfce04a8da2d3597eb9101841124c182",
       "master_secret_blob_hex": "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f",
       "nonce_hex": "c0c1c2c3c4c5c6c7c8c9cacb",
-      "aad_hex": "000000176d61727568692f76312f7265636f766572792d777261700000000f757365722d6f776e65722d30303031",
-      "ciphertext_hex": "12c2b8874b67e868633fdad316890fbb62a883be363b7d810769e1ca7db8b67330dc2ebcb60036bea214a7871fee50ddd253af6d9afe82072d9ce06e81810553df68479eb8da17af69f6f884d478c32f"
+      "aad_hex": "000000176d61727568692f76322f7265636f766572792d777261700000000f757365722d6f776e65722d30303031",
+      "ciphertext_hex": "d4caac4106b99e64a39bbf7b40495b67160b000d90f463e305a111c933f5b2152df14492c13288212c5d60228e0465d6f665eb567a7c5204e60a189af63510d1c1d70a07337e5cdc884e8c18192e7dc4"
     }
   ],
   "negative": [
     {
       "name": "aad-user-mismatch",
       "base": "basic",
-      "decrypt_aad_hex": "000000176d61727568692f76312f7265636f766572792d7772617000000010757365722d6d656d6265722d30303032",
+      "decrypt_aad_hex": "000000176d61727568692f76322f7265636f766572792d7772617000000010757365722d6d656d6265722d30303032",
       "must_fail": true,
       "note": "a transplant to another user's key blob fails decryption"
     },
     {
       "name": "ciphertext-bit-flip",
       "base": "basic",
-      "ciphertext_hex": "92c2b8874b67e868633fdad316890fbb62a883be363b7d810769e1ca7db8b67330dc2ebcb60036bea214a7871fee50ddd253af6d9afe82072d9ce06e81810553df68479eb8da17af69f6f884d478c32f",
+      "ciphertext_hex": "54caac4106b99e64a39bbf7b40495b67160b000d90f463e305a111c933f5b2152df14492c13288212c5d60228e0465d6f665eb567a7c5204e60a189af63510d1c1d70a07337e5cdc884e8c18192e7dc4",
       "must_fail": true
     },
     {
       "name": "wrong-salt",
       "base": "basic",
-      "decrypt_kek_hex": "11689ac60a4daa092d374dc9baac56ff3283b1085829fb345773860644f4c343",
+      "decrypt_kek_hex": "7fd36227ce8d597a2d0e10265c29f2ba0490101ed5ea323b81bd0483629b2ed1",
       "must_fail": true,
       "note": "a non-empty salt produces a different KEK and fails decryption (pins the salt = empty provision)"
     }

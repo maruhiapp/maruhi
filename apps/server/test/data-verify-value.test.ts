@@ -138,7 +138,7 @@ describe("acceptance verification of value signatures (§12-5 = CRYPTO_SPEC §4.
     const mismatched = await signValueAt(
       identityOf(MEMBER),
       {
-        suite: "maruhi/v1",
+        suite: "maruhi/v2",
         aad: aadFor(1, 2),
         nonceHex: "00".repeat(12),
         ciphertextHex: "ab".repeat(48),
@@ -160,7 +160,7 @@ describe("acceptance verification of value signatures (§12-5 = CRYPTO_SPEC §4.
     const future = await signValueAt(
       identityOf(MEMBER),
       {
-        suite: "maruhi/v1",
+        suite: "maruhi/v2",
         aad: aadFor(1, 2),
         nonceHex: "00".repeat(12),
         ciphertextHex: "ab".repeat(48),
@@ -192,7 +192,7 @@ describe("acceptance verification of value signatures (§12-5 = CRYPTO_SPEC §4.
     const beforeMembership = await signValueAt(
       identityOf(MEMBER),
       {
-        suite: "maruhi/v1",
+        suite: "maruhi/v2",
         aad: aadFor(1, 2),
         nonceHex: "00".repeat(12),
         ciphertextHex: "ab".repeat(48),
@@ -216,7 +216,7 @@ describe("acceptance verification of value signatures (§12-5 = CRYPTO_SPEC §4.
     const beforeCreate = await signValueAt(
       identityOf(MEMBER),
       {
-        suite: "maruhi/v1",
+        suite: "maruhi/v2",
         aad: aadFor(1, 2),
         nonceHex: "00".repeat(12),
         ciphertextHex: "ab".repeat(48),
@@ -254,7 +254,7 @@ describe("acceptance verification of value signatures (§12-5 = CRYPTO_SPEC §4.
     );
 
     const context = {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       projectId: testProjectId(projectId),
       environmentId: testEnvironmentId(ENV),
       epoch: 1,
@@ -287,7 +287,7 @@ describe("acceptance verification of value signatures (§12-5 = CRYPTO_SPEC §4.
       {
         statement: await variableStatementFor(MEMBER, "var-phantom-prev", "PHANTOM"),
         value: {
-          suite: "maruhi/v1",
+          suite: "maruhi/v2",
           aad: aadFor(1, 1, { variableId: "var-phantom-prev" }),
           nonceHex: context.nonceHex,
           ciphertextHex: context.ciphertextHex,
@@ -338,7 +338,7 @@ describe("acceptance verification of value signatures (§12-5 = CRYPTO_SPEC §4.
     const result = await verifyDistributedValue({
       history: verified.value.history,
       context: {
-        suite: "maruhi/v1",
+        suite: "maruhi/v2",
         projectId: testProjectId(projectId),
         environmentId: testEnvironmentId(ENV),
         epoch: pulled.value.aad.epoch,
@@ -385,7 +385,7 @@ describe("acceptance verification of value signatures (§12-5 = CRYPTO_SPEC §4.
     const result = await verifyDistributedValue({
       history: verified.value.history,
       context: {
-        suite: "maruhi/v1",
+        suite: "maruhi/v2",
         projectId: testProjectId(projectId),
         environmentId: testEnvironmentId(ENV),
         epoch: pulled.value.aad.epoch,
@@ -445,7 +445,7 @@ describe("acceptance verification of value signatures (§12-5 = CRYPTO_SPEC §4.
     expect(rejoined.status).toBe(200);
     fixture.head = { seq: rejoin.entry.seq, hashHex: rejoin.hash };
     const context = {
-      suite: "maruhi/v1" as const,
+      suite: "maruhi/v2" as const,
       projectId: testProjectId(projectId),
       environmentId: testEnvironmentId(ENV),
       epoch: 1,
@@ -468,7 +468,7 @@ describe("acceptance verification of value signatures (§12-5 = CRYPTO_SPEC §4.
       ),
     );
     const value = {
-      suite: "maruhi/v1" as const,
+      suite: "maruhi/v2" as const,
       aad: aadFor(1, 2),
       nonceHex: context.nonceHex,
       ciphertextHex: context.ciphertextHex,

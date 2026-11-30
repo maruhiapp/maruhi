@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
 import { Aes256Gcm, CipherSuite, HkdfSha256 } from "@hpke/core";
-import { DhkemX25519HkdfSha256 } from "@hpke/dhkem-x25519";
+import { XWing } from "@hpke/hybridkem-x-wing";
 
 function lpEncode(fields) {
   const parts = [];
@@ -28,7 +28,7 @@ const fromHex = (h) => Uint8Array.from(h.match(/.{2}/g) ?? [], (b) => Number.par
 const utf8 = (s) => new TextEncoder().encode(s);
 
 const suite = new CipherSuite({
-  kem: new DhkemX25519HkdfSha256(),
+  kem: new XWing(),
   kdf: new HkdfSha256(),
   aead: new Aes256Gcm(),
 });
@@ -51,8 +51,8 @@ const companionVariableId = "var-database-user-0001";
 const value = utf8("postgres://app_b:rotated-dummy-password@db.example:5432/shop");
 const companionValue = utf8("app_b");
 
-const SEALED_DOMAIN = "maruhi/v1/sealed-value";
-const DEK_WRAP_DOMAIN = "maruhi/v1/dek-wrap";
+const SEALED_DOMAIN = "maruhi/v2/sealed-value";
+const DEK_WRAP_DOMAIN = "maruhi/v2/dek-wrap";
 const baseVersion = 3;
 const companionBaseVersion = 1;
 const sealedInfo = (proj, env, proposal, variable, version, recipient) =>
@@ -76,28 +76,28 @@ const companionInfo = sealedInfo(
 );
 const aad = new Uint8Array(0);
 
-const ikmE = pat(0x50, 32);
-const ikmE2 = pat(0x60, 32);
+const ekm = pat(0x50, 64);
+const ekm2 = pat(0x60, 64);
 
-async function seal(infoBytes, plaintext, ekm) {
+async function seal(infoBytes, plaintext, sealEkm) {
   const sender = await suite.createSenderContext({
     recipientPublicKey: await suite.kem.deserializePublicKey(pkRm.slice().buffer),
     info: infoBytes.slice().buffer,
-    ekm: ekm.slice().buffer,
+    ekm: sealEkm.slice().buffer,
   });
   const ct = new Uint8Array(await sender.seal(plaintext.slice().buffer, aad.slice().buffer));
   return { enc: new Uint8Array(sender.enc), ct };
 }
 
-const basic = await seal(info, value, ikmE);
-const companion = await seal(companionInfo, companionValue, ikmE2);
+const basic = await seal(info, value, ekm);
+const companion = await seal(companionInfo, companionValue, ekm2);
 
 const tampered = basic.ct.slice();
 tampered[3] ^= 0x01;
 
 const vector = {
   description:
-    "CRYPTO_SPEC §5.3: a sealed value proposal (HPKE Base mode single Seal of a proposed variable value to one recipient device key — the same primitive as §5 / §9.1). info binds the project, environment, proposal id, variable id, the version the value replaces and the recipient user id, so a sealed value cannot be re-filed under another proposal, variable, base version or recipient. Seal is pinned by hpke-js ekm derandomize (the panva implementation is verified in the Open direction + roundtrip)",
+    "CRYPTO_SPEC §5.3: a sealed value proposal (HPKE Base mode single Seal of a proposed variable value to one recipient device key — the same primitive as §5 / §9.1). info binds the project, environment, proposal id, variable id, the version the value replaces and the recipient user id, so a sealed value cannot be re-filed under another proposal, variable, base version or recipient. Seal is pinned by hpke-js (@hpke/hybridkem-x-wing) with a fixed 64-byte ekm; the panva implementation is verified in the Open direction + roundtrip",
   info_fields_order: [
     "domain",
     "project_id",
@@ -128,7 +128,7 @@ const vector = {
       recipient_user_id: recipientUserId,
       info_hex: hex(info),
       plaintext_hex: hex(value),
-      ikmE_hex: hex(ikmE),
+      ekm_hex: hex(ekm),
       aad_hex: "",
       enc_hex: hex(basic.enc),
       ciphertext_hex: hex(basic.ct),
@@ -145,7 +145,7 @@ const vector = {
       recipient_user_id: recipientUserId,
       info_hex: hex(companionInfo),
       plaintext_hex: hex(companionValue),
-      ikmE_hex: hex(ikmE2),
+      ekm_hex: hex(ekm2),
       aad_hex: "",
       enc_hex: hex(companion.enc),
       ciphertext_hex: hex(companion.ct),

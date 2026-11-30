@@ -3,7 +3,7 @@ import {
   computeChainEntryHash,
   signChainEntry,
   SUITE_ID,
-  importEncryptionKeyPair,
+  importEncryptionPrivateSeed,
   importSigningPublicKey,
   unwrapDek,
   verifyDekWrapSignature,
@@ -474,9 +474,8 @@ export async function verifyAndUnwrap(input: {
     signerPublicKey: signerKey.value,
   });
   expect(verified.ok).toBe(true);
-  const pair = await importEncryptionKeyPair({
-    publicKey: hexBytes(recipient.encPubHex),
-    privateKey: hexBytes(recipient.encSkHex),
+  const pair = await importEncryptionPrivateSeed({
+    seed: hexBytes(recipient.encSkHex),
   });
   if (!pair.ok) {
     throw new Error("enc key import failed");

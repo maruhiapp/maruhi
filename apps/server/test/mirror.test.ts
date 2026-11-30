@@ -1017,7 +1017,7 @@ describe("mirrors (AUTH_SPEC §11-7)", () => {
                     {
                       recipientUserId: OWNER,
                       recipientEncPubHex: vectorKeyOf(OWNER).enc_pub_hex,
-                      encHex: "ab".repeat(32),
+                      encHex: "ab".repeat(1120),
                       ciphertextHex: "cd".repeat(48),
                     },
                   ],
@@ -1191,7 +1191,7 @@ describe("mirrors (AUTH_SPEC §11-7)", () => {
     await setSchemaPolicyOk("locked");
     await queryProjectDo(
       projectId,
-      "INSERT INTO head_attestations (attester_user_id, attester_key_fingerprint, suite, chain_head_seq, chain_head_hash_hex, signature_hex, accepted_at) VALUES (?, ?, 'maruhi/v1', ?, ?, ?, 1234)",
+      "INSERT INTO head_attestations (attester_user_id, attester_key_fingerprint, suite, chain_head_seq, chain_head_hash_hex, signature_hex, accepted_at) VALUES (?, ?, 'maruhi/v2', ?, ?, ?, 1234)",
       MEMBER,
       vectorKeyOf(MEMBER).key_fingerprint_hex,
       fixture.head.seq,
@@ -1287,7 +1287,7 @@ describe("mirrors (AUTH_SPEC §11-7)", () => {
     const unresolvedHead = insertRow(newer, "head_attestations", [
       READER,
       "cd".repeat(16),
-      "maruhi/v1",
+      "maruhi/v2",
       fixture.head.seq,
       "00".repeat(32),
       "ab".repeat(64),

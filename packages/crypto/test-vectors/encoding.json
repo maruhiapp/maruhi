@@ -38,8 +38,8 @@
     },
     {
       "name": "aad-shape-example",
-      "fields": ["maruhi/v1", "proj-0001", "env-prod-0001", "3", "var-database-url-0001", "7"],
-      "expected_hex": "000000096d61727568692f76310000000970726f6a2d303030310000000d656e762d70726f642d303030310000000133000000157661722d64617461626173652d75726c2d303030310000000137",
+      "fields": ["maruhi/v2", "proj-0001", "env-prod-0001", "3", "var-database-url-0001", "7"],
+      "expected_hex": "000000096d61727568692f76320000000970726f6a2d303030310000000d656e762d70726f642d303030310000000133000000157661722d64617461626173652d75726c2d303030310000000137",
       "note": "the same byte string as the AAD of variable-encryption.json's basic vector"
     }
   ]

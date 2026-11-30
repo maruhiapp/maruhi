@@ -360,12 +360,12 @@ describe("the registration signature on DEK wraps (§12-6 / CRYPTO_SPEC §5.1)",
     });
     expect(removed.status).toBe(204);
     const poison = await signWrap(identityOf(MEMBER), projectId, ENV, {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       epoch: 1,
       recipientClass: "member",
       recipientUserId: READER,
       recipientEncPubHex: vectorKeyOf(READER).enc_pub_hex,
-      encHex: "cd".repeat(32),
+      encHex: "cd".repeat(1120),
       ciphertextHex: "ef".repeat(48),
     });
     const registered = await requestJson("POST", `/environments/${ENV}/deks`, token(MEMBER), {

@@ -147,14 +147,14 @@ function envMetaOf(context: EnvManifestContext) {
 
 async function digestChecks(c: Checks): Promise<void> {
   for (const digestCase of manifestVectors.digests) {
-    const computed = await computeVariablesDigest("maruhi/v1", entriesOf(digestCase.entries));
+    const computed = await computeVariablesDigest("maruhi/v2", entriesOf(digestCase.entries));
     c.push(
       `env-manifest digest ${digestCase.name}`,
       computed.ok && computed.value === digestCase.variables_digest_hex,
       computed.ok ? undefined : JSON.stringify(computed.error),
     );
     const reversed = await computeVariablesDigest(
-      "maruhi/v1",
+      "maruhi/v2",
       entriesOf(digestCase.entries.toReversed()),
     );
     c.push(
@@ -165,7 +165,7 @@ async function digestChecks(c: Checks): Promise<void> {
   const single = manifestVectors.digests.find((d) => d.name === "single-entry");
   if (single !== undefined && single.entries.length === 1) {
     const duplicated = await computeVariablesDigest(
-      "maruhi/v1",
+      "maruhi/v2",
       entriesOf([...single.entries, ...single.entries]),
     );
     c.push(
@@ -209,7 +209,7 @@ async function digestBoundaryChecks(c: Checks): Promise<void> {
     },
   ];
   for (const bad of badEntries) {
-    const result = await computeVariablesDigest("maruhi/v1", [bad.entry]);
+    const result = await computeVariablesDigest("maruhi/v2", [bad.entry]);
     c.push(
       `env-manifest digest invalid input: ${bad.name}`,
       !result.ok && result.error.kind === "InvalidInput",
@@ -588,7 +588,7 @@ async function falseAttestationHistory(
     return signed.value;
   };
   const rotate = await signEntry({
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     seq: 4,
     prevHashHex: await computeChainEntryHash(head3),
     actor,
@@ -602,7 +602,7 @@ async function falseAttestationHistory(
     },
   });
   const falseAttestation = await signEntry({
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     seq: 5,
     prevHashHex: await computeChainEntryHash(rotate),
     actor,

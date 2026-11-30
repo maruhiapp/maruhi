@@ -1,5 +1,6 @@
 import {
   buildInviteIssueSignedBytes,
+  computeEncPublicKeyDigest,
   deriveInviteLinkKeyPair,
   encodeOpenSshEd25519PublicKey,
   generateInviteLinkSeed,
@@ -33,7 +34,7 @@ interface VectorContext {
   readonly head_seq: number;
   readonly role: string;
   readonly inviter_user_id: string;
-  readonly inviter_enc_pub_hex: string;
+  readonly inviter_enc_pub_digest_hex: string;
   readonly inviter_sig_pub_hex: string;
   readonly scope_kind: string;
   readonly scope_environments: readonly string[];
@@ -49,7 +50,7 @@ function contextOf(v: VectorContext): InviteIssueContext {
     headSeq: v.head_seq,
     role: v.role,
     inviterUserId: testUserId(v.inviter_user_id),
-    inviterEncPubHex: v.inviter_enc_pub_hex,
+    inviterEncPubDigestHex: v.inviter_enc_pub_digest_hex,
     inviterSigPubHex: v.inviter_sig_pub_hex,
     scopeKind: v.scope_kind as ScopeKind,
     scopeEnvironmentIds: v.scope_environments.map((id) => testEnvironmentId(id)),
@@ -96,10 +97,21 @@ async function issueVectorChecks(c: Checks): Promise<void> {
   c.push(
     "invite-issue-sig: inviter and head come from the canonical chain",
     base.inviter_sig_pub_hex === ownerKeys.sig_pub_hex &&
-      base.inviter_enc_pub_hex === ownerKeys.enc_pub_hex &&
+      base.inviter_enc_pub_digest_hex === ownerKeys.enc_pub_digest_hex &&
       head !== undefined &&
       base.head_hash_hex === head.entry_hash_hex &&
       base.head_seq === head.seq,
+  );
+  const ownerDigest = await computeEncPublicKeyDigest(fromHex(ownerKeys.enc_pub_hex));
+  c.push(
+    "invite-issue-sig: ie is the SHA-256 digest of the inviter's enc public key (§3 / §6.3 (a))",
+    ownerDigest.ok && toHex(ownerDigest.value) === base.inviter_enc_pub_digest_hex,
+  );
+  const otherKeys = chainVectors.keys["user-member-0002"];
+  const otherDigest = await computeEncPublicKeyDigest(fromHex(otherKeys.enc_pub_hex));
+  c.push(
+    "invite-issue-sig: another device's enc key does not hash to ie (the anchor match refuses it)",
+    otherDigest.ok && toHex(otherDigest.value) !== base.inviter_enc_pub_digest_hex,
   );
   await issuePositiveChecks(c, inviter.value.privateKey);
   await issueNegativeChecks(c);
@@ -199,7 +211,10 @@ async function issueInvalidInputChecks(c: Checks): Promise<void> {
       name: "unsafe head seq",
       context: { ...contextOf(base), headSeq: Number.MAX_SAFE_INTEGER + 1 },
     },
-    { name: "short inviter enc pub", context: { ...contextOf(base), inviterEncPubHex: "ab" } },
+    {
+      name: "short inviter enc pub",
+      context: { ...contextOf(base), inviterEncPubDigestHex: "ab" },
+    },
     { name: "short inviter sig pub", context: { ...contextOf(base), inviterSigPubHex: "ab" } },
     {
       name: "all scope with environments",

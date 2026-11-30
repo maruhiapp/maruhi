@@ -79,7 +79,7 @@ describe("wrapAndSignFor", () => {
       throw new Error("expected an ok wrap");
     }
     expect(built.wrap).toMatchObject({
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       epoch: 1,
       recipientClass: "server",
       recipientUserId: "ab".repeat(16),

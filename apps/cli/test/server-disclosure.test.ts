@@ -32,8 +32,8 @@ import {
 } from "./support/pull-run.ts";
 import { type MockHandler, MockServer, onEndpoint } from "./support/server.ts";
 
-const SERVER_ENC_PUB_HEX = "5a".repeat(32);
-const MIRROR_ENC_PUB_HEX = "a5".repeat(32);
+const SERVER_ENC_PUB_HEX = "5a".repeat(1216);
+const MIRROR_ENC_PUB_HEX = "a5".repeat(1216);
 
 const LEASE_POLICY = [
   {

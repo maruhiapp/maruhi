@@ -1,1 +1,1 @@
-export const SUITE_ID = "maruhi/v1";
+export const SUITE_ID = "maruhi/v2";

@@ -21,7 +21,7 @@ export interface KeyBinding {
 }
 
 export interface DistributedAttestationWire {
-  readonly suite: "maruhi/v1";
+  readonly suite: "maruhi/v2";
   readonly attesterUserId: UserId;
   readonly attesterKeyFingerprintHex: string;
   readonly chainHeadHashHex: string;

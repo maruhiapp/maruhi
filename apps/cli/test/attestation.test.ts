@@ -77,7 +77,7 @@ async function attestationBy(
 ): Promise<DistributedAttestationWire> {
   const signed = await signHeadAttestation({
     context: {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       projectId: testProjectId(projectId),
       attesterUserId: attester.userId,
       chainHeadHashHex: head.hashHex,
@@ -89,7 +89,7 @@ async function attestationBy(
     throw new Error("attestation signing failed");
   }
   return {
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     attesterUserId: attester.userId,
     attesterKeyFingerprintHex: attester.fingerprintHex,
     chainHeadHashHex: head.hashHex,
@@ -372,7 +372,7 @@ describe("submitHeadAttestationIfAdvanced (submission — SHOULD)", () => {
       );
     expect(puts()).toHaveLength(1);
     expect(puts()[0]?.body).toMatchObject({
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       chainHeadHashHex: built.hashes[1],
       chainHeadSeq: 2,
     });

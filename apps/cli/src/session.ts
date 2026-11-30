@@ -9,14 +9,15 @@ import type { EncryptionKeyPair, SigningKeyPair } from "@maruhi/crypto";
 import {
   computeUserKeyFingerprint,
   decodeHex,
-  exportEncryptionPrivateKey,
+  encodeHex,
+  exportEncryptionPrivateSeed,
   exportEncryptionPublicKey,
   exportSigningPrivateSeed,
   exportSigningPublicKey,
   generateEncryptionKeyPair,
   generateSigningKeyPair,
-  importEncryptionKeyPair,
-  importSigningKeyPair,
+  importEncryptionPrivateSeed,
+  importSigningPrivateSeed,
   SUITE_ID,
 } from "@maruhi/crypto";
 import { Clock, Data, Effect, Exit, Redacted } from "effect";
@@ -37,6 +38,7 @@ import {
   hasRedactedPlaceholder,
   Keychain,
   type KeychainKind,
+  type MasterKeyRecord,
   masterKeyEntryName,
   parseStoredMasterKey,
   parseStoredToken,
@@ -57,7 +59,7 @@ export interface CliSession {
 }
 
 export interface MasterKeys {
-  readonly record: StoredMasterKey;
+  readonly record: MasterKeyRecord;
   readonly encKeyPair: EncryptionKeyPair;
   readonly sigKeyPair: SigningKeyPair;
   readonly fingerprintHex: KeyFingerprintHex;
@@ -300,18 +302,21 @@ const probeCryptoRoundTrip = Effect.gen(function* () {
   const sig = yield* cryptoPromise("generateSigningKeyPair", () =>
     generateSigningKeyPair({ extractable: true }),
   );
-  const encSk = yield* cryptoEffect(() => exportEncryptionPrivateKey(enc.privateKey));
+  const encSeed = yield* cryptoEffect(() => exportEncryptionPrivateSeed(enc.privateKey));
   const sigSeed = yield* cryptoEffect(() => exportSigningPrivateSeed(sig.privateKey));
+  const encPair = yield* cryptoEffect(() => importEncryptionPrivateSeed({ seed: encSeed }));
+  const sigPair = yield* cryptoEffect(() => importSigningPrivateSeed({ seed: sigSeed }));
   const encPub = yield* cryptoPromise("exportEncryptionPublicKey", () =>
-    exportEncryptionPublicKey(enc.publicKey),
+    exportEncryptionPublicKey(encPair.publicKey),
   );
   const sigPub = yield* cryptoPromise("exportSigningPublicKey", () =>
-    exportSigningPublicKey(sig.publicKey),
+    exportSigningPublicKey(sigPair.publicKey),
   );
-  yield* cryptoEffect(() => importEncryptionKeyPair({ publicKey: encPub, privateKey: encSk }));
-  yield* cryptoEffect(() => importSigningKeyPair({ publicKey: sigPub, privateSeed: sigSeed }));
   yield* cryptoEffect(() => computeUserKeyFingerprint(encPub, sigPub));
-  return true;
+  const generatedEncPub = yield* cryptoPromise("exportEncryptionPublicKey", () =>
+    exportEncryptionPublicKey(enc.publicKey),
+  );
+  return encodeHex(generatedEncPub) === encodeHex(encPub);
 });
 
 export const unsupportedCryptoCause =
@@ -499,21 +504,40 @@ export const importMasterKeys = Effect.fn("session.importMasterKeys")(function* 
   if (record.suite !== SUITE_ID) {
     return yield* Effect.fail(new MasterKeyUnknownSuite({ suite: record.suite }));
   }
-  const encPub = decodeHex(record.encPubHex);
-  const encSk = decodeHex(Redacted.value(record.encSkHex));
-  const sigPub = decodeHex(record.sigPubHex);
+  const encSeed = decodeHex(Redacted.value(record.encSkHex));
   const sigSeed = decodeHex(Redacted.value(record.sigSkSeedHex));
-  if (encPub === null || encSk === null || sigPub === null || sigSeed === null) {
-    return yield* Effect.fail(new MasterKeyCorrupt());
-  }
-  const encKeyPair = yield* cryptoEffect(() =>
-    importEncryptionKeyPair({ publicKey: encPub, privateKey: encSk }),
+  const { encKeyPair, sigKeyPair } = yield* Effect.gen(function* () {
+    if (encSeed === null || sigSeed === null) {
+      return yield* Effect.fail(new MasterKeyCorrupt());
+    }
+    const encPair = yield* cryptoEffect(() => importEncryptionPrivateSeed({ seed: encSeed })).pipe(
+      Effect.mapError(() => new MasterKeyCorrupt()),
+    );
+    const sigPair = yield* cryptoEffect(() => importSigningPrivateSeed({ seed: sigSeed })).pipe(
+      Effect.mapError(() => new MasterKeyCorrupt()),
+    );
+    return { encKeyPair: encPair, sigKeyPair: sigPair };
+  }).pipe(
+    Effect.ensuring(
+      Effect.sync(() => {
+        encSeed?.fill(0);
+        sigSeed?.fill(0);
+      }),
+    ),
+  );
+  const encPub = yield* cryptoPromise("exportEncryptionPublicKey", () =>
+    exportEncryptionPublicKey(encKeyPair.publicKey),
   ).pipe(Effect.mapError(() => new MasterKeyCorrupt()));
-  const sigKeyPair = yield* cryptoEffect(() =>
-    importSigningKeyPair({ publicKey: sigPub, privateSeed: sigSeed }),
+  const sigPub = yield* cryptoPromise("exportSigningPublicKey", () =>
+    exportSigningPublicKey(sigKeyPair.publicKey),
   ).pipe(Effect.mapError(() => new MasterKeyCorrupt()));
   const fingerprintHex = yield* userKeyFingerprintHex(encPub, sigPub).pipe(
     Effect.mapError(() => new MasterKeyCorrupt()),
   );
-  return { record, encKeyPair, sigKeyPair, fingerprintHex } satisfies MasterKeys;
+  const loaded: MasterKeyRecord = {
+    ...record,
+    encPubHex: encodeHex(encPub),
+    sigPubHex: encodeHex(sigPub),
+  };
+  return { record: loaded, encKeyPair, sigKeyPair, fingerprintHex } satisfies MasterKeys;
 });

@@ -23,7 +23,7 @@ import { acceptanceFixture, INVITE_ID, issueInviteFixture } from "./support/invi
 import { MockServer } from "./support/server.ts";
 
 const ENV_ID = "env-app-1";
-const SERVER_ENC_PUB_HEX = "5a".repeat(32);
+const SERVER_ENC_PUB_HEX = "5a".repeat(1216);
 
 let owner: GeneratedIdentity;
 let owner2: GeneratedIdentity;
@@ -40,7 +40,7 @@ beforeAll(async () => {
   target = await generateIdentity("user-target-4444");
   acceptor = await generateIdentity("user-acceptor-66");
   dek1 = crypto.getRandomValues(new Uint8Array(32));
-  const fp = await computeServerKeyFingerprint(Uint8Array.from({ length: 32 }, () => 0x5a));
+  const fp = await computeServerKeyFingerprint(Uint8Array.from({ length: 1216 }, () => 0x5a));
   if (!fp.ok) throw new Error("server fingerprint failed");
   serverFpHex = encodeHex(fp.value);
 });

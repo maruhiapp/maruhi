@@ -75,7 +75,7 @@ export function countsOf(row: StoredRow | undefined): ResourceCounts {
 }
 
 export function storedSuite(value: unknown): WireSuite {
-  if (value !== "maruhi/v1") {
+  if (value !== "maruhi/v2") {
     throw new Error("unexpected suite in stored row");
   }
   return value;

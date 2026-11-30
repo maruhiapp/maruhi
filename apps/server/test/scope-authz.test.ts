@@ -160,7 +160,7 @@ async function checkpointFor(environmentId: string, epoch: number): Promise<Chai
 
 function unsignedEnvStatement(environmentId: string, name: string, status: "active") {
   return {
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     environmentId,
     name,
     status,
@@ -401,7 +401,7 @@ describe("the scope axis of the dual judgment at authorization time (§12-3 / CR
     );
 
     const staleStatement = await signMetaStatement(identityOf(DEV), projectId, {
-      suite: "maruhi/v1" as const,
+      suite: "maruhi/v2" as const,
       environmentId: OTHER,
       variableId: "var-o",
       name: "OTHER_SECRET_RENAMED",

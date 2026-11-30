@@ -17,7 +17,7 @@ const base = baseVector;
 async function vectorChecks(c: Checks): Promise<void> {
   c.push(
     "recovery: aad construction",
-    toHex(encodeLengthPrefixed(["maruhi/v1/recovery-wrap", base.user_id])) === base.aad_hex,
+    toHex(encodeLengthPrefixed(["maruhi/v2/recovery-wrap", base.user_id])) === base.aad_hex,
   );
 
   const blob = await unwrapMasterSecret({

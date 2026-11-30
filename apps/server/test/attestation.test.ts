@@ -80,7 +80,7 @@ async function signAttestation(attesterUserId: string, head: Head): Promise<stri
   }
   const signed = await signHeadAttestation({
     context: {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       projectId: testProjectId(vectorProjectId),
       attesterUserId: testUserId(attesterUserId),
       chainHeadHashHex: head.hashHex,
@@ -112,7 +112,7 @@ async function submitAttestation(
 ): Promise<Response> {
   const signatureHex = await signAttestation(attesterUserId, head);
   return putAttestation(
-    { suite: "maruhi/v1", chainHeadHashHex: head.hashHex, chainHeadSeq: head.seq, signatureHex },
+    { suite: "maruhi/v2", chainHeadHashHex: head.hashHex, chainHeadSeq: head.seq, signatureHex },
     headers ?? bearer(tokenFor(attesterUserId)),
   );
 }
@@ -158,7 +158,7 @@ describe("PUT /projects/:projectId/head-attestation (acceptance — §6.4 / §16
     expect(attestations).toHaveLength(1);
     const readerKeys = vectorKeys[READER];
     expect(attestations[0]).toMatchObject({
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       attesterUserId: READER,
       attesterKeyFingerprintHex: readerKeys?.key_fingerprint_hex,
       chainHeadHashHex: head.hashHex,
@@ -197,7 +197,7 @@ describe("PUT /projects/:projectId/head-attestation (acceptance — §6.4 / §16
     const tampered = `${good.slice(0, -2)}${good.endsWith("00") ? "01" : "00"}`;
     const badSignature = await putAttestation(
       {
-        suite: "maruhi/v1",
+        suite: "maruhi/v2",
         chainHeadHashHex: head.hashHex,
         chainHeadSeq: head.seq,
         signatureHex: tampered,
@@ -234,7 +234,7 @@ describe("PUT /projects/:projectId/head-attestation (acceptance — §6.4 / §16
     const head = await setupChain();
     const signatureHex = await signAttestation(MEMBER, head);
     const response = await putAttestation(
-      { suite: "maruhi/v1", chainHeadHashHex: head.hashHex, chainHeadSeq: head.seq, signatureHex },
+      { suite: "maruhi/v2", chainHeadHashHex: head.hashHex, chainHeadSeq: head.seq, signatureHex },
       bearer(tokenFor(OWNER)),
     );
     expect(response.status).toBe(422);
@@ -248,7 +248,7 @@ describe("PUT /projects/:projectId/head-attestation (acceptance — §6.4 / §16
     const head = { seq: 1, hashHex: vectorEntries[0]?.entry_hash_hex ?? "" };
     const signatureHex = await signAttestation(OWNER, head);
     const body = {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       chainHeadHashHex: head.hashHex,
       chainHeadSeq: head.seq,
       signatureHex,

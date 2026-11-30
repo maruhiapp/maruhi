@@ -20,7 +20,7 @@ import {
   WrapSignatureHex,
 } from "./hex.ts";
 
-const SuiteSchema = Schema.Literal("maruhi/v1");
+const SuiteSchema = Schema.Literal("maruhi/v2");
 
 const NonceHex = hexString(12);
 const WrappedDekCiphertextHex = hexString(48);

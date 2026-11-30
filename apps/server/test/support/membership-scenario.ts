@@ -140,7 +140,7 @@ async function compositeManifestParts(
   const statement =
     entry.op === "create_environment"
       ? await signMetaStatement(identityOf(entry.actor.userId), vectorProjectId, {
-          suite: "maruhi/v1" as const,
+          suite: "maruhi/v2" as const,
           environmentId,
           name: environmentId,
           status: "active" as const,
@@ -172,7 +172,7 @@ async function compositeManifestParts(
                 ),
         };
   const manifest = await signManifest(identityOf(entry.actor.userId), vectorProjectId, {
-    suite: "maruhi/v1",
+    suite: "maruhi/v2",
     environmentId,
     epoch,
     ...chainlike,

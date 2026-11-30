@@ -733,7 +733,7 @@ describe("DO -> R2 evacuation and restore into an empty DO (hosted-ops.md §2-D 
     await runInDurableObject(stub(), (_instance, state) => {
       state.storage.sql.exec(
         `INSERT INTO head_attestations (attester_user_id, suite, chain_head_seq, chain_head_hash_hex, signature_hex, attester_key_fingerprint, accepted_at)
-         VALUES ('user-attester', 'maruhi/v1', 1, '', '', 'fp', ?)`,
+         VALUES ('user-attester', 'maruhi/v2', 1, '', '', 'fp', ?)`,
         Date.now(),
       );
     });
@@ -777,7 +777,7 @@ describe("DO -> R2 evacuation and restore into an empty DO (hosted-ops.md §2-D 
         state.storage.sql.exec(
           `INSERT INTO variable_versions (environment_id, variable_id, version, suite, epoch, nonce_hex, ciphertext_hex, ciphertext_bytes,
              prev_value_sig_hash_hex, chain_head_hash_hex, chain_head_seq, signature_hex, signed_bytes_hash_hex, writer_user_id, writer_key_fingerprint, created_at)
-           VALUES ('env-bulk', 'var-bulk', ?, 'maruhi/v1', 1, '00', ?, ?, '', '', 1, '', '', 'user-bulk', 'fp', ?)`,
+           VALUES ('env-bulk', 'var-bulk', ?, 'maruhi/v2', 1, '00', ?, ?, '', '', 1, '', '', 'user-bulk', 'fp', ?)`,
           version,
           hex,
           hex.length / 2,
@@ -820,7 +820,7 @@ describe("DO -> R2 evacuation and restore into an empty DO (hosted-ops.md §2-D 
         state.storage.sql.exec(
           `INSERT INTO variable_versions (environment_id, variable_id, version, suite, epoch, nonce_hex, ciphertext_hex, ciphertext_bytes,
              prev_value_sig_hash_hex, chain_head_hash_hex, chain_head_seq, signature_hex, signed_bytes_hash_hex, writer_user_id, writer_key_fingerprint, created_at)
-           VALUES ('env-bulk', 'var-bulk', ?, 'maruhi/v1', 1, '00', ?, ?, '', ?, 1, '', '', 'user-bulk', 'fp', ?)`,
+           VALUES ('env-bulk', 'var-bulk', ?, 'maruhi/v2', 1, '00', ?, ?, '', ?, 1, '', '', 'user-bulk', 'fp', ?)`,
           version,
           hex,
           hex.length / 2,

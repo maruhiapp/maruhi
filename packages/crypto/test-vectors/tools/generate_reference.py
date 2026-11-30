@@ -12,13 +12,14 @@ This is a disposable reference tool, not product code. Do not import it from
 product code. All keys, IDs, and values are dummies (no real secrets).
 
 Regenerate: python3 generate_reference.py (run in this directory)
-Depends on: cryptography >= 41 (AESGCM / HKDF / Ed25519 / X25519)
+Depends on: cryptography == 50.0.1 (AESGCM / HKDF / Ed25519 / X25519 / ML-KEM-768 — pinned in requirements.txt)
 """
 
 import hashlib
 import json
 import os
 import unicodedata
+from cryptography.hazmat.primitives.asymmetric import mlkem
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -86,7 +87,7 @@ def gen_encoding():
     case("number-decimal", ["epoch", 42], note="numbers are stringified in decimal (42 → \"42\")")
     case(
         "aad-shape-example",
-        ["maruhi/v1", "proj-0001", "env-prod-0001", 3, "var-database-url-0001", 7],
+        ["maruhi/v2", "proj-0001", "env-prod-0001", 3, "var-database-url-0001", 7],
         note="the same byte string as the AAD of variable-encryption.json's basic vector",
     )
     write(
@@ -109,7 +110,7 @@ def var_aad(suite, project_id, environment_id, epoch, variable_id, version) -> b
 
 
 def gen_variable_encryption():
-    suite = "maruhi/v1"
+    suite = "maruhi/v2"
     project_id = "proj-0001"
     environment_id = "env-prod-0001"
     epoch = 3
@@ -203,7 +204,7 @@ PAYLOAD_FIELD_ORDER = {
     "delete_environment": ["environment_id"],
 }
 
-ENV_VALUES_DIGEST_DOMAIN = "maruhi/v1/env-values-digest"
+ENV_VALUES_DIGEST_DOMAIN = "maruhi/v2/env-values-digest"
 
 
 def env_values_digest_hex(value_entries: list) -> str:
@@ -216,7 +217,7 @@ def env_values_digest_hex(value_entries: list) -> str:
 
 
 
-CHAIN_SUITE = "maruhi/v1"
+CHAIN_SUITE = "maruhi/v2"
 
 
 def chain_payload_bytes(op: str, payload: dict) -> bytes:
@@ -274,7 +275,7 @@ def checkpoint_payload(env_entries: list, audit_head_hash_hex: str = "") -> dict
         "audit_head_hash_hex": audit_head_hash_hex,
     }
 
-DEK_COMMIT_DOMAIN = "maruhi/v1/dek-commit"
+DEK_COMMIT_DOMAIN = "maruhi/v2/dek-commit"
 
 
 def dek_commitment_hex(project_id: str, environment_id: str, epoch, dek: bytes) -> str:
@@ -283,27 +284,41 @@ def dek_commitment_hex(project_id: str, environment_id: str, epoch, dek: bytes) 
     ).hex()
 
 
+def xwing_public_key(seed: bytes) -> bytes:
+    """X-Wing (draft-connolly-cfrg-xwing-kem-11 §5.2): the 32-byte seed expands by
+    SHAKE256 to (d, z, sk_X); pk = pk_M (ML-KEM-768 from d || z) || pk_X."""
+    assert len(seed) == 32
+    expanded = hashlib.shake_256(seed).digest(96)
+    pk_m = mlkem.MLKEM768PrivateKey.from_seed_bytes(expanded[:64]).public_key().public_bytes_raw()
+    pk_x = X25519PrivateKey.from_private_bytes(expanded[64:96]).public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+    return pk_m + pk_x
+
+
+def user_key_fingerprint(enc_pub: bytes, sig_pub: bytes) -> bytes:
+    """§3: first16(SHA-256(SHA-256(enc_pub) || sig_pub))."""
+    return sha256(sha256(enc_pub) + sig_pub)[:16]
+
+
 def make_user(enc_seed: bytes, sig_seed: bytes):
-    enc_sk = X25519PrivateKey.from_private_bytes(enc_seed)
     sig_sk = Ed25519PrivateKey.from_private_bytes(sig_seed)
     raw = serialization.Encoding.Raw
     pub = serialization.PublicFormat.Raw
-    enc_pub = enc_sk.public_key().public_bytes(raw, pub)
+    enc_pub = xwing_public_key(enc_seed)
     sig_pub = sig_sk.public_key().public_bytes(raw, pub)
-    fp = sha256(enc_pub + sig_pub)[:16]
+    fp = user_key_fingerprint(enc_pub, sig_pub)
     return {
         "sig_sk": sig_sk,
         "enc_pub_hex": enc_pub.hex(),
+        "enc_pub_digest_hex": sha256(enc_pub).hex(),
         "sig_pub_hex": sig_pub.hex(),
         "fp_hex": fp.hex(),
     }
 
 
 def make_server(enc_seed: bytes):
-    enc_sk = X25519PrivateKey.from_private_bytes(enc_seed)
-    raw = serialization.Encoding.Raw
-    pub = serialization.PublicFormat.Raw
-    enc_pub = enc_sk.public_key().public_bytes(raw, pub)
+    enc_pub = xwing_public_key(enc_seed)
     fp = sha256(enc_pub)[:16]
     return {"enc_pub_hex": enc_pub.hex(), "fp_hex": fp.hex()}
 
@@ -385,7 +400,7 @@ def gen_chain_entries():
     member = make_user(pat(0x30, 32), pat(0x40, 32))
     admin = make_user(pat(0x50, 32), pat(0x60, 32))
     server = make_server(pat(0x90, 32))
-    suite = "maruhi/v1"
+    suite = "maruhi/v2"
 
     devmember_id = "user-devmember-0010"
     devadmin_id = "user-devadmin-0011"
@@ -3972,7 +3987,7 @@ def gen_chain_entries():
             note="the delete_environment signature over the same payload bytes relabeled as remove_member (whose payload is also one id) fails verification — the op name inside signed_bytes is the domain separation of chain entries (no separate domain string)",
         ),
         relabeled(
-            "delete-env-suite-mismatch", e_delete, entry_suite="maruhi/v2",
+            "delete-env-suite-mismatch", e_delete, entry_suite="maruhi/v1",
             note="the same signature over signed_bytes declaring another suite fails verification (the suite is signed)",
         ),
     ]
@@ -3991,6 +4006,7 @@ def gen_chain_entries():
             "enc_sk_seed_hex": pat(enc_prefix, 32).hex(),
             "sig_sk_seed_hex": pat(sig_prefix, 32).hex(),
             "enc_pub_hex": user["enc_pub_hex"],
+            "enc_pub_digest_hex": user["enc_pub_digest_hex"],
             "sig_pub_hex": user["sig_pub_hex"],
             "key_fingerprint_hex": user["fp_hex"],
         }
@@ -4010,14 +4026,15 @@ def gen_chain_entries():
                 "approval_policy": "set_approval_policy = LP(ops_lp_hex, required_approvals). ops_lp_hex = hex of the LP of the op-name list (nested LP. Order is signed. Generators SHOULD emit ascending; verifiers treat it as a set). ops ⊆ {grant_server, revoke_server, remove_member, change_role, add_member, set_approval_policy}, required_approvals is 0 (off) or ≥ 2 (§6.2 — 2026-09-14 PF1) → needs review",
                 "proposal": "propose = LP(inner_op, inner_payload_lp_hex, expires_at_ms). inner_payload_lp_hex = lowercase hex of the inner op's payload_bytes (the LP in PAYLOAD_FIELD_ORDER[inner_op] order — §6.1 nested LP) (≥2-level nesting when the inner op has scope / ops / lease_policy). The inner op is anything except propose / approve / withdraw (no recursion — rejected at the structural stage). approve / withdraw = LP(proposal_hash_hex) — the entry_hash (lowercase hex 64) of the proposal entry → needs review",
                 "device_ops": "add_device = LP(enc_pub_hex, sig_pub_hex, role_cap, scope_kind, scope_environments_lp_hex) (role_cap ∈ {reader, member, admin, owner} — owner = no ceiling. The scope 2 fields share member_scope's encoding and structural rules), revoke_device = LP(target_user_id, device_fingerprints_lp_hex) (hex of the nested LP of the FP [lowercase hex 32] list. ≥1 and ≤256 elements, no duplicates. Order is signed — generators SHOULD emit ascending, verifiers treat it as a set). The canonical chain seq 1–24 is unchanged; the positive column of the 2 ops is the derived chain device-ops (seq 25–37) and its prefixes (device-added / device-dead-vote / device-revote-applied / device-recovered). The derived state of devices is members[user_id].devices = FP → {role_cap, scope, added_seq} (omitted = one first key = cap (owner, all)) (§6.2 — 2026-09-20 DK) → needs review",
-                "key_fingerprint": "the first 16 bytes of SHA-256(enc_pub(32B) || sig_pub(32B)) (raw concatenation since both are fixed-length)",
-                "server_key_fingerprint": "the first 16 bytes of SHA-256(server_enc_pub(32B)) (the server has an enc key only; §9) → needs review",
+                "key_fingerprint": "the first 16 bytes of SHA-256(SHA-256(enc_pub) || sig_pub) (§3 — maruhi/v2: the 1216-byte X-Wing enc key enters as its 32-byte digest enc_pub_digest_hex; raw concatenation of two fixed-length values)",
+                "enc_keys": "enc_pub is an X-Wing (MLKEM768-X25519) public key, 1216 bytes; enc_sk_seed_hex is its 32-byte seed, the private key's only stored form (§2 / §3)",
+                "server_key_fingerprint": "the first 16 bytes of SHA-256(server_enc_pub) (the 1216-byte X-Wing key; the server has an enc key only; §9) → needs review",
                 "scope_environments": "LP-encode the environment_id list (nested LP) and put the lowercase hex string on the payload as scope_environments_lp_hex. The list order is part of the signed data (verification reconstructs in as-signed order) → needs review",
                 "lease_policy": "constraint = LP(claim_name, claim_value), element = LP(issuer_url, audience, LP(constraint...)), lease_policy_lp_hex = lower_hex(LP(element...)) (3-level nested LP — §6.2). The list order (of both elements and constraints) is part of the signed data. An empty list is the hex empty string = no lease path. Caps: 8 elements / 8 constraints per element / each string 1024 bytes (§6.1) → needs review",
-                "dek_commitment": "dek_commitment_hex = lower_hex(SHA-256(LP(\"maruhi/v1/dek-commit\", project_id, environment_id, epoch, dek_hex))) (§5.2). project_id = the genesis entry hash. The form is lowercase hex 64 chars (the form check is at the payload structure stage — §6.2). Content matching is the receiver's §5.2 verification; chain verification checks the form only",
+                "dek_commitment": "dek_commitment_hex = lower_hex(SHA-256(LP(\"maruhi/v2/dek-commit\", project_id, environment_id, epoch, dek_hex))) (§5.2). project_id = the genesis entry hash. The form is lowercase hex 64 chars (the form check is at the payload structure stage — §6.2). Content matching is the receiver's §5.2 verification; chain verification checks the form only",
                 "checkpoint_environments": "an environment entry = LP(environment_id, epoch, manifest_version, manifest_sig_hash_hex, values_digest_hex), environments_lp_hex = lower_hex(LP(entry...)) (the same nested LP as scope_environments — §6.2). The list order is part of the signed data (generators SHOULD emit environment_id in byte-ascending order — verification is not normative about order). A duplicate environment_id is invalid at payload-structure checking (invalid-payload). manifest_sig_hash_hex / values_digest_hex are lowercase hex 64 chars; audit_head_hash_hex is the empty string (no attestation) or lowercase hex 64 chars. Tuple contents (manifest, values, audit head) cannot be verified by chain verification; matching is done by the server's acceptance check (§6.4) and the client's distribution-time comparison (§6.3) → needs review",
                 "environment_deletion": "delete_environment = LP(environment_id) (§6.2 — 2026-10-07). Admin or above with the environment in the actor's effective scope, only after its create_environment (unknown-environment), at most once and never referenced by a later entry (environment-deleted — rotate / delete targets, checkpoint tuples, add_member / change_role / add_device scope lists, grant_server scope_environments; reuse of the id stays duplicate-environment). The derived state keeps the environment (expected_deleted_environments = environment_id → the deletion seq; absent = none deleted) and removes the id from every listed member / device / grant scope. Not a four-eyes target. The positive column is the valid appends delete-environment-* / regrant-after-environment-deleted and the derived chains environment-deleted (base 19) / environment-deleted-granted (base 9) → needs review",
-                "env_values_digest": "values_digest_hex = lower_hex(SHA-256(LP(\"maruhi/v1/env-values-digest\", v_1, …, v_m))), v_j = LP(variable_id, version, value_sig_hash_hex) (UTF-8 byte-ascending order of variable_id. Active variables only — tombstones are captured by the manifest side, §4.3). The empty set is also valid. Unit vectors are in the values_digests section → needs review",
+                "env_values_digest": "values_digest_hex = lower_hex(SHA-256(LP(\"maruhi/v2/env-values-digest\", v_1, …, v_m))), v_j = LP(variable_id, version, value_sig_hash_hex) (UTF-8 byte-ascending order of variable_id. Active variables only — tombstones are captured by the manifest side, §4.3). The empty set is also valid. Unit vectors are in the values_digests section → needs review",
             },
             "keys": {
                 owner_id: key_record(owner, 0x10, 0x20),
@@ -4085,8 +4102,8 @@ def gen_dek_wrap_signature():
     member = make_user(pat(0x30, 32), pat(0x40, 32))
 
     base_ctx = {
-        "suite": "maruhi/v1",
-        "domain": "maruhi/v1/dek-wrap-sig",
+        "suite": "maruhi/v2",
+        "domain": "maruhi/v2/dek-wrap-sig",
         "project_id": wrap["project_id"],
         "environment_id": wrap["environment_id"],
         "epoch": wrap["epoch"],
@@ -4183,7 +4200,7 @@ def gen_dek_wrap_signature():
         ),
         negative(
             "suite-mismatch",
-            {"suite": "maruhi/v2", "domain": "maruhi/v2/dek-wrap-sig"},
+            {"suite": "maruhi/v1", "domain": "maruhi/v1/dek-wrap-sig"},
             owner["sig_pub_hex"],
             "a different suite means a different domain string, so cross-suite signature transplants fail verification",
         ),
@@ -4191,8 +4208,8 @@ def gen_dek_wrap_signature():
 
     server_wrap = next(v for v in dek_wrap["vectors"] if v["name"] == "server-basic")
     server_ctx = {
-        "suite": "maruhi/v1",
-        "domain": "maruhi/v1/dek-wrap-sig",
+        "suite": "maruhi/v2",
+        "domain": "maruhi/v2/dek-wrap-sig",
         "project_id": server_wrap["project_id"],
         "environment_id": server_wrap["environment_id"],
         "epoch": server_wrap["epoch"],
@@ -4295,7 +4312,7 @@ def gen_dek_commitment():
     wrap = dek_wrap["vectors"][0]
 
     base_ctx = {
-        "suite": "maruhi/v1",
+        "suite": "maruhi/v2",
         "domain": DEK_COMMIT_DOMAIN,
         "project_id": wrap["project_id"],
         "environment_id": wrap["environment_id"],
@@ -4361,7 +4378,7 @@ def gen_dek_commitment():
         ),
         negative(
             "wrong-domain",
-            {"suite": "maruhi/v2", "domain": "maruhi/v2/dek-commit"},
+            {"suite": "maruhi/v1", "domain": "maruhi/v1/dek-commit"},
             "a different suite means a different domain string, so a cross-suite commitment transplant fails the comparison",
         ),
         negative(
@@ -4411,8 +4428,8 @@ def gen_value_signature():
         chain = json.load(fh)
     entries = chain["entries"]
     project_id = entries[0]["entry_hash_hex"]
-    suite = "maruhi/v1"
-    domain = "maruhi/v1/value-sig"
+    suite = "maruhi/v2"
+    domain = "maruhi/v2/value-sig"
 
     def head_hash(seq: int) -> str:
         return entries[seq - 1]["entry_hash_hex"]
@@ -4676,7 +4693,7 @@ def gen_value_signature():
             base_vector=v2_chained,
         ),
         make_negative(
-            "suite-mismatch", {"suite": "maruhi/v2", "domain": "maruhi/v2/value-sig"},
+            "suite-mismatch", {"suite": "maruhi/v1", "domain": "maruhi/v1/value-sig"},
             "a different suite means a different domain string, so cross-suite signature transplants fail verification",
         ),
     ]
@@ -5006,7 +5023,7 @@ def gen_metadata_signature():
         chain = json.load(fh)
     entries = chain["entries"]
     project_id = entries[0]["entry_hash_hex"]
-    suite = "maruhi/v1"
+    suite = "maruhi/v2"
 
     def head_hash(seq: int) -> str:
         return entries[seq - 1]["entry_hash_hex"]
@@ -5180,7 +5197,7 @@ def gen_metadata_signature():
         "active", "url", "true", "Primary database connection URL", "90", 1, "", admin_id, 12,
         "a layout-v3 variable creation declaring max_age_days = 90 (the value should be replaced "
         "within 90 days of its push — an advisory declaration like the type, §14.3-7). The "
-        "domain-separation string is maruhi/v1/var-meta-sig-v3; max_age_days lines up right "
+        "domain-separation string is maruhi/v2/var-meta-sig-v3; max_age_days lines up right "
         "after description",
     )
     v3_no_max_age = make_v3_statement(
@@ -5395,7 +5412,7 @@ def gen_metadata_signature():
             base_vector=var_rename,
         ),
         make_negative(
-            "suite-mismatch", {"suite": "maruhi/v2", "domain": "maruhi/v2/var-meta-sig"},
+            "suite-mismatch", {"suite": "maruhi/v1", "domain": "maruhi/v1/var-meta-sig"},
             "a different suite means a different domain string, so cross-suite signature transplants fail verification",
         ),
         make_negative(
@@ -5413,7 +5430,7 @@ def gen_metadata_signature():
         ),
         make_negative(
             "cross-kind-transplant",
-            {"kind": "variable", "domain": "maruhi/v1/var-meta-sig",
+            {"kind": "variable", "domain": "maruhi/v2/var-meta-sig",
              "variable_id": "var-cross-0008"},
             "verifying an environment statement's signature against a variable statement's byte string (var-meta-sig "
             "domain) fails (pins the var / env domain separation)",
@@ -5614,7 +5631,7 @@ def gen_metadata_signature():
             "rewriting description fails verification of the original signature (description is also signed byte-exact — §4.2)",
         ),
         v3_tamper_negative(
-            "v3-suite-mismatch", {"suite": "maruhi/v2", "domain": "maruhi/v2/var-meta-sig-v3"},
+            "v3-suite-mismatch", {"suite": "maruhi/v1", "domain": "maruhi/v1/var-meta-sig-v3"},
             "a different suite means a different domain string, so a cross-suite signature transplant "
             "fails verification under the v3 layout too (the layout version is local to the "
             "statement kind and the suite binding is unchanged — §4.2)",
@@ -5795,7 +5812,7 @@ def gen_metadata_signature():
         signed_case(
             "v2-layout-unsupported", "unsupported-layout", retired_v2_ctx, "UnsupportedMetaLayout",
             "layout v2 is retired (§4.2 — 0.15-draft): a statement declaring layoutVersion 2, signed "
-            "validly over the former v2 byte layout (maruhi/v1/var-meta-sig-v2 — the v3 field sequence "
+            "validly over the former v2 byte layout (maruhi/v2/var-meta-sig-v2 — the v3 field sequence "
             "without max_age_days), is refused with the typed 'unsupported layout' error before "
             "signature verification (ruling CR's honest failure mode — the signature is valid for "
             "this byte string; the rejection is not by cryptographic verification)",
@@ -5966,7 +5983,7 @@ ENV_MANIFEST_SIG_FIELDS_ORDER = [
     "chain_head_hash_hex", "chain_head_seq",
 ]
 
-ENV_MANIFEST_VARS_DOMAIN = "maruhi/v1/env-manifest-vars"
+ENV_MANIFEST_VARS_DOMAIN = "maruhi/v2/env-manifest-vars"
 
 
 def manifest_signed_bytes(ctx: dict) -> bytes:
@@ -5996,7 +6013,7 @@ def gen_env_manifest():
         chain = json.load(fh)
     entries = chain["entries"]
     project_id = entries[0]["entry_hash_hex"]
-    suite = "maruhi/v1"
+    suite = "maruhi/v2"
 
     def head_hash(seq: int) -> str:
         return entries[seq - 1]["entry_hash_hex"]
@@ -6381,7 +6398,7 @@ def gen_env_manifest():
             "substituting chain_head_seq (keeping the hash) fails signature verification (both hash and seq are signed)",
         ),
         make_negative(
-            "suite-mismatch", {"suite": "maruhi/v2", "domain": "maruhi/v2/env-manifest-sig"},
+            "suite-mismatch", {"suite": "maruhi/v1", "domain": "maruhi/v1/env-manifest-sig"},
             "a different suite means a different domain string, so cross-suite signature transplants fail verification",
         ),
     ]
@@ -6904,8 +6921,8 @@ def gen_invite_accept_signature():
     other_link = make_link_key(OTHER_LINK_SEED)
 
     base_ctx = {
-        "suite": "maruhi/v1",
-        "domain": "maruhi/v1/invite-accept-v2",
+        "suite": "maruhi/v2",
+        "domain": "maruhi/v2/invite-accept-v2",
         "project_id": "proj-0001",
         "link_pub_hex": link["pub_hex"],
         "invitee_user_id": "user-invitee-0004",
@@ -6981,17 +6998,17 @@ def gen_invite_accept_signature():
         ),
         negative(
             "suite-mismatch",
-            {"suite": "maruhi/v2", "domain": "maruhi/v2/invite-accept-v2"},
+            {"suite": "maruhi/v1", "domain": "maruhi/v1/invite-accept-v2"},
             "a different suite means a different domain string, so cross-suite signature transplants fail verification",
         ),
         negative(
             "legacy-domain",
-            {"domain": "maruhi/v1/invite-accept"},
+            {"domain": "maruhi/v2/invite-accept"},
             "a valid acceptance signature made under the old domain string (v1 = the token_hash-bound form) fails "
             "verification on a verifier that rebuilds under the v2 domain string (the old form is "
             "structurally rejected — AUTH_SPEC §12-10 (2))",
             signature=invitee["sig_sk"].sign(
-                invite_accept_signed_bytes(dict(base_ctx, domain="maruhi/v1/invite-accept"))
+                invite_accept_signed_bytes(dict(base_ctx, domain="maruhi/v2/invite-accept"))
             ),
         ),
     ]
@@ -7036,7 +7053,7 @@ def gen_invite_accept_signature():
         ),
         link_negative(
             "link-suite-mismatch",
-            {"suite": "maruhi/v2", "domain": "maruhi/v2/invite-accept-v2"},
+            {"suite": "maruhi/v1", "domain": "maruhi/v1/invite-accept-v2"},
             "a different suite means a different domain string, so the link signature cannot be transplanted either",
         ),
     ]
@@ -7090,7 +7107,7 @@ def gen_invite_accept_signature():
 
 INVITE_ISSUE_FIELDS_ORDER = [
     "domain", "invite_id", "project_id", "link_pub_hex", "head_hash_hex", "head_seq", "role",
-    "inviter_user_id", "inviter_enc_pub_hex", "inviter_sig_pub_hex",
+    "inviter_user_id", "inviter_enc_pub_digest_hex", "inviter_sig_pub_hex",
     "scope_kind", "scope_environments_lp_hex",
 ]
 
@@ -7119,8 +7136,8 @@ def gen_invite_link():
     invitee = make_user(pat(0xA4, 32), pat(0xB4, 32))
 
     base_ctx = {
-        "suite": "maruhi/v1",
-        "domain": "maruhi/v1/invite-issue",
+        "suite": "maruhi/v2",
+        "domain": "maruhi/v2/invite-issue",
         "invite_id": "invite-0001",
         "project_id": "proj-0001",
         "link_pub_hex": link["pub_hex"],
@@ -7128,7 +7145,7 @@ def gen_invite_link():
         "head_seq": head["seq"],
         "role": "member",
         "inviter_user_id": "user-owner-0001",
-        "inviter_enc_pub_hex": inviter["enc_pub_hex"],
+        "inviter_enc_pub_digest_hex": inviter["enc_pub_digest_hex"],
         "inviter_sig_pub_hex": inviter["sig_pub_hex"],
         **scope_fields("all", []),
     }
@@ -7167,11 +7184,11 @@ def gen_invite_link():
         negative("head-hash-swap", {"head_hash_hex": chain["entries"][-2]["entry_hash_hex"]}, "substituting the anchor's head hash fails verification (detects tampering on the link path — §6.3 (a))"),
         negative("head-seq-mismatch", {"head_seq": head["seq"] - 1}, "substituting the head seq fails verification (both hash and seq are signed)"),
         negative("role-relabel", {"role": "admin"}, "substituting the to-be-granted role fails verification (r was promoted from display-only to signed data)"),
-        negative("inviter-enc-key-mismatch", {"inviter_enc_pub_hex": member["enc_pub_hex"]}, "substituting the inviter enc key fails verification (the FP is derived from ie‖is)"),
+        negative("inviter-enc-key-mismatch", {"inviter_enc_pub_digest_hex": member["enc_pub_digest_hex"]}, "substituting the inviter enc key's digest fails verification (the FP is derived from ie and is — §3)"),
         negative("inviter-sig-key-mismatch", {"inviter_sig_pub_hex": member["sig_pub_hex"]}, "substituting the inviter sig key fails verification (the verify key is the declared key inside the signed data — a ghost inviter cannot produce a signature in the inviter's name)"),
         negative("transplant-inviter", {"inviter_user_id": "user-member-0002"}, "substituting the inviter user_id fails verification even under the same key"),
         negative("wrong-signer-key", {}, "a signature made under a key other than inviter_sig_pub fails verification (signer mismatch)", signature=member["sig_sk"].sign(base_signed)),
-        negative("suite-mismatch", {"suite": "maruhi/v2", "domain": "maruhi/v2/invite-issue"}, "a different suite means a different domain string, so cross-suite signature transplants fail verification"),
+        negative("suite-mismatch", {"suite": "maruhi/v1", "domain": "maruhi/v1/invite-issue"}, "a different suite means a different domain string, so cross-suite signature transplants fail verification"),
         negative("scope-kind-relabel", scope_fields("listed", ["env-dev-0002"]), "substituting the to-be-granted scope (all → listed{dev}) fails verification (detects tampering with the 'which environments I am entering' the invitee reads)"),
         {
             "name": "scope-environments-relabel",
@@ -7289,7 +7306,7 @@ def gen_head_attestation():
         chain = json.load(fh)
     entries = chain["entries"]
     project_id = entries[0]["entry_hash_hex"]
-    suite = "maruhi/v1"
+    suite = "maruhi/v2"
 
     def head_hash(seq: int) -> str:
         return entries[seq - 1]["entry_hash_hex"]
@@ -7410,7 +7427,7 @@ def gen_head_attestation():
             "and seq are signed — §6.6)",
         ),
         make_negative(
-            "suite-mismatch", {"suite": "maruhi/v2", "domain": "maruhi/v2/head-attestation"},
+            "suite-mismatch", {"suite": "maruhi/v1", "domain": "maruhi/v1/head-attestation"},
             "a different suite means a different domain string, so cross-suite signature transplants fail verification",
         ),
     ]
@@ -7520,7 +7537,7 @@ def gen_head_attestation():
 
 
 
-AUDIT_HEAD_DOMAIN = "maruhi/v1/audit-head"
+AUDIT_HEAD_DOMAIN = "maruhi/v2/audit-head"
 
 AUDIT_ROW_COLUMNS = [
     ("seq", "int"), ("row_id", "nullable-str"), ("server_ts", "int"),
@@ -7605,7 +7622,7 @@ def gen_audit_head():
     write(
         "audit-head.json",
         {
-            "description": "AUDIT_SPEC §5.1 audit-head cumulative hash: row_digest = SHA-256 (LP of the fixed 17 columns; nullable columns are tagged byte strings 0x00 / 0x01 + value), h_n = SHA-256(LP(\"maruhi/v1/audit-head\", h_{n-1}, seq, row_digest)). h_0 = the empty string. h_{n-1} and row_digest go into LP as lowercase hex strings",
+            "description": "AUDIT_SPEC §5.1 audit-head cumulative hash: row_digest = SHA-256 (LP of the fixed 17 columns; nullable columns are tagged byte strings 0x00 / 0x01 + value), h_n = SHA-256(LP(\"maruhi/v2/audit-head\", h_{n-1}, seq, row_digest)). h_0 = the empty string. h_{n-1} and row_digest go into LP as lowercase hex strings",
             "domain": AUDIT_HEAD_DOMAIN,
             "row_columns_order": [column for (column, _kind) in AUDIT_ROW_COLUMNS],
             "initial_head": "",
@@ -7623,12 +7640,12 @@ def gen_recovery_wrap():
         algorithm=hashes.SHA256(),
         length=32,
         salt=None,
-        info=b"maruhi/v1/recovery",
+        info=b"maruhi/v2/recovery",
     ).derive(recovery_secret)
 
     master_blob = pat(0x60, 64)
     nonce = pat(0xC0, 12)
-    aad = lp_encode(["maruhi/v1/recovery-wrap", user_id])
+    aad = lp_encode(["maruhi/v2/recovery-wrap", user_id])
     ct = AESGCM(kek).encrypt(nonce, master_blob, aad)
 
     tampered = bytearray(ct)
@@ -7637,13 +7654,13 @@ def gen_recovery_wrap():
     write(
         "recovery-wrap.json",
         {
-            "description": "CRYPTO_SPEC §8: KEK = HKDF-SHA256(recovery_secret, salt=empty, info=\"maruhi/v1/recovery\"), AES-256-GCM wrap (AAD = LP(\"maruhi/v1/recovery-wrap\", user_id))",
+            "description": "CRYPTO_SPEC §8: KEK = HKDF-SHA256(recovery_secret, salt=empty, info=\"maruhi/v2/recovery\"), AES-256-GCM wrap (AAD = LP(\"maruhi/v2/recovery-wrap\", user_id))",
             "vectors": [
                 {
                     "name": "basic",
                     "recovery_secret_hex": recovery_secret.hex(),
                     "user_id": user_id,
-                    "hkdf": {"salt": "", "info_utf8": "maruhi/v1/recovery", "length": 32},
+                    "hkdf": {"salt": "", "info_utf8": "maruhi/v2/recovery", "length": 32},
                     "kek_hex": kek.hex(),
                     "master_secret_blob_hex": master_blob.hex(),
                     "nonce_hex": nonce.hex(),
@@ -7655,7 +7672,7 @@ def gen_recovery_wrap():
                 {
                     "name": "aad-user-mismatch",
                     "base": "basic",
-                    "decrypt_aad_hex": lp_encode(["maruhi/v1/recovery-wrap", "user-member-0002"]).hex(),
+                    "decrypt_aad_hex": lp_encode(["maruhi/v2/recovery-wrap", "user-member-0002"]).hex(),
                     "must_fail": True,
                     "note": "a transplant to another user's key blob fails decryption",
                 },
@@ -7672,7 +7689,7 @@ def gen_recovery_wrap():
                         algorithm=hashes.SHA256(),
                         length=32,
                         salt=pat(0x00, 32),
-                        info=b"maruhi/v1/recovery",
+                        info=b"maruhi/v2/recovery",
                     ).derive(recovery_secret).hex(),
                     "must_fail": True,
                     "note": "a non-empty salt produces a different KEK and fails decryption (pins the salt = empty provision)",
@@ -7746,7 +7763,7 @@ def gen_checkpoint_digest():
     write(
         "checkpoint-digest.json",
         {
-            "description": "CRYPTO_SPEC §6.2: target selection of the checkpoint values_digest — a variable with status = declared (§4.2 layout v2; no value set) does not appear in values_digest (2026-08-30). values_digest_hex = lower_hex(SHA-256(LP(\"maruhi/v1/env-values-digest\", v_1, …, v_m))); v_j = LP(variable_id, version, value_sig_hash_hex) (UTF-8 byte-ascending by variable_id; active variables only). The encoder's LP canonical form is already pinned and unchanged by chain-entries.json's values_digests section — this file pins only the target-selection rule (chain-entries.json is unchanged — §11)",
+            "description": "CRYPTO_SPEC §6.2: target selection of the checkpoint values_digest — a variable with status = declared (§4.2 layout v2; no value set) does not appear in values_digest (2026-08-30). values_digest_hex = lower_hex(SHA-256(LP(\"maruhi/v2/env-values-digest\", v_1, …, v_m))); v_j = LP(variable_id, version, value_sig_hash_hex) (UTF-8 byte-ascending by variable_id; active variables only). The encoder's LP canonical form is already pinned and unchanged by chain-entries.json's values_digests section — this file pins only the target-selection rule (chain-entries.json is unchanged — §11)",
             "encoding_reference": "chain-entries.json's values_digests (LP canonical form, byte-ascending, no duplicates, numbers decimal-stringified)",
             "selection_rule": "select values_digest_entries (active only) from variables (the set of variables including their statement status). An active one always carries the value coordinates of the latest version (version / value_sig_hash_hex); declared / deleted carry no value coordinates (the value-distribution requirement for active and 'not distributing a value to a declared variable is legitimate' — §6.3)",
             "cases": cases,
@@ -7893,7 +7910,7 @@ def gen_recipient_sets():
                 device("Zed-0302 laptop", "owner", all_scope),
             ]),
         ],
-        "server_grants": [server("server-e", [prod]), server("server-f", [prod])],
+        "server_grants": [server("server-e", [prod]), server("server-j", [prod])],
     }
     order_a, order_z = (person["user_id"] for person in order["members"])
     assert (order_z < order_a) != (order_z.lower() < order_a.lower())
@@ -7950,7 +7967,7 @@ def gen_recipient_sets():
         case("order-prod", "order", prod,
              "both members' laptops and both grants: the case adds no way in or out, and is there "
              "for the order check (user-Zed-0302 precedes user-abe-0301 in UTF-16 code-unit order "
-             "only, and server-f's fingerprint precedes server-e's while its enc key does not). "
+             "only, and server-j's fingerprint precedes server-e's while its enc key does not). "
              "W(prod) is the two laptops"),
     ]
 

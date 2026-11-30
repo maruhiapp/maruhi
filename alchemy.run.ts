@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect";
 
 const COMPATIBILITY = {
   date: "2026-10-09",
-  flags: ["no_nodejs_compat", "no_nodejs_compat_v2"],
+  flags: ["no_nodejs_compat", "no_nodejs_compat_v2", "webcrypto_modern_algorithms"],
 };
 
 export default Alchemy.Stack(

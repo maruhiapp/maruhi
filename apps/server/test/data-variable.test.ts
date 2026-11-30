@@ -526,7 +526,7 @@ describe("variable push→pull→client-side decrypt (§12-5 / §12-7)", () => {
          (environment_id, variable_id, version, suite, epoch, nonce_hex, ciphertext_hex, ciphertext_bytes,
           prev_value_sig_hash_hex, chain_head_hash_hex, chain_head_seq, signature_hex,
           signed_bytes_hash_hex, writer_user_id, writer_key_fingerprint, created_at)
-       VALUES (?, ?, ?, 'maruhi/v1', 1, ?, ?, 48, ?, ?, 1, ?, ?, ?, ?, 0)`,
+       VALUES (?, ?, ?, 'maruhi/v2', 1, ?, ?, 48, ?, ?, 1, ?, ?, ?, ?, 0)`,
       ENV,
       VAR,
       MAX_VERSIONS_PER_VARIABLE,
@@ -614,7 +614,7 @@ describe("metadata-only mode (§12-7 — returns no values or DEKs)", () => {
         signatureHex: string;
         authorUserId: string;
         authorKeyFingerprintHex: string;
-        suite: "maruhi/v1";
+        suite: "maruhi/v2";
       }[];
       deletedVariables: { variableId: string; name: string; status: string }[];
     };

@@ -37,12 +37,12 @@ const SERVER_FP_VECTORS: readonly {
   {
     name: "chain-entries server_key",
     fpHex: chainVectors.server_key.key_fingerprint_hex,
-    words: "excite will story level neglect vocal amount tennis jewel aspect observe crystal",
+    words: "arctic tornado silk trend water fortune travel crucial junk crouch myth library",
   },
   {
     name: "dek-wrap server_keypair",
     fpHex: dekWrapVectors.server_keypair.server_key_fingerprint_hex,
-    words: "virtual priority truck defense smart armed palm balcony raven casual shop present",
+    words: "obtain leisure lab quote mammal fat talent assault pigeon tip inject bronze",
   },
 ];
 

@@ -29,7 +29,7 @@ describe("admission policy (§6.4 size limits)", () => {
     const genesis = vectorEntries[0];
     if (genesis === undefined) throw new Error("missing genesis vector");
     const oversized: ChainEntry = {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       seq: 2,
       prevHashHex: genesis.entry_hash_hex,
       op: "remove_member",
@@ -80,7 +80,7 @@ describe("admission policy (§6.4 size limits)", () => {
 
   it("rejects an oversized genesis at init with 413 (worker-side pre-check)", async () => {
     const oversizedGenesis: ChainEntry = {
-      suite: "maruhi/v1",
+      suite: "maruhi/v2",
       seq: 1,
       prevHashHex: "0".repeat(64),
       op: "genesis",
@@ -88,7 +88,7 @@ describe("admission policy (§6.4 size limits)", () => {
         userId: testUserId("u".repeat(600_000)),
         keyFingerprintHex: testKeyFingerprintHex("ab".repeat(16)),
       },
-      payload: { encPubHex: "cd".repeat(32), sigPubHex: "ef".repeat(32) },
+      payload: { encPubHex: "cd".repeat(1216), sigPubHex: "ef".repeat(32) },
       timestampMs: 1754006400000,
       signatureHex: "12".repeat(64),
     };

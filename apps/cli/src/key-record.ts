@@ -1,10 +1,8 @@
 import { cryptoEffect, cryptoPromise } from "@maruhi/core";
 import {
   encodeHex,
-  exportEncryptionPrivateKey,
-  exportEncryptionPublicKey,
+  exportEncryptionPrivateSeed,
   exportSigningPrivateSeed,
-  exportSigningPublicKey,
   generateEncryptionKeyPair,
   generateSigningKeyPair,
   SUITE_ID,
@@ -27,13 +25,7 @@ export const generateKeyRecord = Effect.fn("key-record.generateKeyRecord")(
     const sigPair = yield* cryptoPromise("generateSigningKeyPair", () =>
       generateSigningKeyPair({ extractable: true }),
     ).pipe(Effect.mapError(keygenFailed));
-    const encPub = yield* cryptoPromise("exportEncryptionPublicKey", () =>
-      exportEncryptionPublicKey(encPair.publicKey),
-    ).pipe(Effect.mapError(keygenFailed));
-    const sigPub = yield* cryptoPromise("exportSigningPublicKey", () =>
-      exportSigningPublicKey(sigPair.publicKey),
-    ).pipe(Effect.mapError(keygenFailed));
-    const encSk = yield* cryptoEffect(() => exportEncryptionPrivateKey(encPair.privateKey)).pipe(
+    const encSeed = yield* cryptoEffect(() => exportEncryptionPrivateSeed(encPair.privateKey)).pipe(
       Effect.mapError(keygenSerializeFailed),
     );
     const sigSeed = yield* cryptoEffect(() => exportSigningPrivateSeed(sigPair.privateKey)).pipe(
@@ -41,9 +33,7 @@ export const generateKeyRecord = Effect.fn("key-record.generateKeyRecord")(
     );
     return {
       suite: SUITE_ID,
-      encPubHex: encodeHex(encPub),
-      encSkHex: Redacted.make(encodeHex(encSk), { label: "master-enc-sk" }),
-      sigPubHex: encodeHex(sigPub),
+      encSkHex: Redacted.make(encodeHex(encSeed), { label: "master-enc-sk" }),
       sigSkSeedHex: Redacted.make(encodeHex(sigSeed), { label: "master-sig-seed" }),
     } satisfies StoredMasterKey;
   },

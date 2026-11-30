@@ -30,6 +30,7 @@ export const KeyWrapPolicyReasonSchema = Schema.Literals([
   "duplicate-guardian",
   "source-mismatch",
   "approvals-exceeded",
+  "request-id-mismatch",
 ]);
 
 export class KeyWrapPolicyError extends Schema.TaggedError<KeyWrapPolicyError>()(
