@@ -12,6 +12,7 @@ import type { FloorHandle } from "../floor-check.ts";
 import type { ManifestFloor } from "../floor.ts";
 import { type ManifestDigestEntry, signNextManifest } from "../manifest.ts";
 import { retryOnConflict } from "../retry.ts";
+import { stageWrapUpload } from "../wrap-upload.ts";
 import { signBoundaryCheckpoint } from "./boundary-checkpoint.ts";
 import {
   classifyCompositeConflict,
@@ -169,13 +170,22 @@ export const appendRotation = Effect.fn("env-rotate-send.appendRotation")(functi
       dek: input.dek,
       signerUserId: input.signerUserId,
       signingKeyPair: input.signingKeyPair,
-    });
+    }).pipe(
+      Effect.flatMap((deks) =>
+        stageWrapUpload(input.client, {
+          projectId: verified.projectId,
+          environmentId: input.environmentId,
+          epoch: input.newEpoch,
+          deks,
+        }),
+      ),
+    );
 
   let ambiguousSend = false;
   let lastSent: AcceptedRotation | null = null;
   const attempted = yield* asOutcome(
     retryOnConflict(
-      { verified: input.baseline, member: input.member, deks: yield* buildWraps(input.baseline) },
+      { verified: input.baseline, member: input.member, wraps: yield* buildWraps(input.baseline) },
       {
         maxAttempts: MAX_ATTEMPTS,
         attempt: (state) =>
@@ -251,7 +261,7 @@ export const appendRotation = Effect.fn("env-rotate-send.appendRotation")(functi
                 payload: {
                   parentHeadHashHex: state.verified.state.headHashHex,
                   entry,
-                  deks: state.deks,
+                  wrapUploadId: state.wraps.wrapUploadId,
                   manifest: manifest.manifest,
                   checkpoint,
                 },
@@ -452,7 +462,7 @@ const confirmAcceptedRotation = Effect.fn("env-rotate-send.confirmAcceptedRotati
   yield* resolveRotationIntent(input.floor, accepted, "accepted");
   return {
     view,
-    memberCount: accepted.state.deks.length,
+    memberCount: accepted.state.wraps.deks.length,
     member: accepted.state.member,
     floorWarning,
   };

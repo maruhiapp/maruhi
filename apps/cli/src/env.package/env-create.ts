@@ -13,6 +13,7 @@ import type { ManifestFloor } from "../floor.ts";
 import { signNextManifest } from "../manifest.ts";
 import { signCreateStatement } from "../meta-statement.ts";
 import { retryOnConflict } from "../retry.ts";
+import { stageWrapUpload } from "../wrap-upload.ts";
 import { signBoundaryCheckpoint } from "./boundary-checkpoint.ts";
 import {
   classifyCompositeConflict,
@@ -121,11 +122,20 @@ export const envCreateOp = Effect.fn("env-create.envCreateOp")(function* (input:
       dek,
       signerUserId: input.signerUserId,
       signingKeyPair: input.signingKeyPair,
-    });
-  const deks = yield* buildWraps(input.verified);
+    }).pipe(
+      Effect.flatMap((deks) =>
+        stageWrapUpload(input.client, {
+          projectId: verified.projectId,
+          environmentId: input.environmentId,
+          epoch: 1,
+          deks,
+        }),
+      ),
+    );
+  const wraps = yield* buildWraps(input.verified);
 
   const accepted = yield* retryOnConflict(
-    { verified: input.verified, member, deks },
+    { verified: input.verified, member, wraps },
     {
       maxAttempts: MAX_ATTEMPTS,
       attempt: (state) => attemptCreate(input, state, { name, commitmentHex: commitment }),
@@ -147,7 +157,7 @@ export const envCreateOp = Effect.fn("env-create.envCreateOp")(function* (input:
     },
   );
   yield* confirmCreation(input, accepted, commitment);
-  return { currentEpoch: 1, memberCount: accepted.state.deks.length };
+  return { currentEpoch: 1, memberCount: accepted.state.wraps.deks.length };
 });
 
 type EnvironmentsCreateError = Effect.Error<ReturnType<MaruhiClient["environments"]["create"]>>;
@@ -228,7 +238,7 @@ const attemptCreate = Effect.fn("env-create.attemptCreate")(function* (
         parentHeadHashHex: state.verified.state.headHashHex,
         entry,
         statement,
-        deks: state.deks,
+        wrapUploadId: state.wraps.wrapUploadId,
         manifest: {
           ...manifest,
           manifestVersion: 1,

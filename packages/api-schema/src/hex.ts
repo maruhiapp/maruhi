@@ -23,6 +23,8 @@ export const HpkeEncHex = hexString(HPKE_ENC_BYTES);
 
 export const KeyFingerprintHex = hexString(16);
 
+export const WrapUploadIdHex = hexString(16);
+
 export const SignatureHex = hexString(64);
 
 export const WrapSignatureHex = hexString(64);

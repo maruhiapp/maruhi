@@ -25,6 +25,7 @@ import {
   MAX_DEK_WRAPS_PER_REQUEST,
   MAX_ENVIRONMENT_ROWS,
   MAX_PROJECT_DEK_WRAP_ROWS,
+  MAX_REQUEST_BODY_BYTES,
   MAX_VARIABLE_ROWS_PER_ENVIRONMENT,
 } from "../src/policy.ts";
 import { wrapRowsExceeded } from "../src/quotas.ts";
@@ -203,7 +204,7 @@ describe("quantity policy (the rest of §12-8: environment / variable / wrap cou
     });
   });
 
-  it("caps DEK wraps per request (422 dek-wraps-per-request; at maruhi/v2 sizes the body cap answers 413 first)", async () => {
+  it("caps DEK wraps per request (422 dek-wraps-per-request, inside the request-body cap)", async () => {
     expect(checkWrapRequestCount(MAX_DEK_WRAPS_PER_REQUEST)).toBeNull();
     expect(checkWrapRequestCount(MAX_DEK_WRAPS_PER_REQUEST + 1)).toEqual({
       kind: "limit-exceeded",
@@ -221,10 +222,15 @@ describe("quantity policy (the rest of §12-8: environment / variable / wrap cou
       ciphertextHex: "ef".repeat(48),
       signatureHex: "00".repeat(64),
     }));
+    expect(JSON.stringify({ deks }).length).toBeLessThan(MAX_REQUEST_BODY_BYTES);
     const response = await requestJson("POST", `/environments/${ENV}/deks`, token(MEMBER), {
       deks,
     });
-    expect(response.status).toBe(413);
+    expect(response.status).toBe(422);
+    await expect(response.json()).resolves.toMatchObject({
+      resource: "dek-wraps-per-request",
+      limit: MAX_DEK_WRAPS_PER_REQUEST,
+    });
   });
 
   it("caps cumulative dek-wrap rows across every insertion path (422 §12-8, unit + plumbing)", async () => {
@@ -569,6 +575,7 @@ describe("deriving the error contract from declarations (data-http.ts unwrapData
       storedRecipientEncPubDigestHex: "ab".repeat(32),
     },
     "dek-wrap-not-found": { kind: "dek-wrap-not-found", epoch: 2, recipientUserId: READER },
+    "wrap-upload-not-found": { kind: "wrap-upload-not-found" },
     "rotation-flag-not-found": {
       kind: "rotation-flag-not-found",
       environmentId: testEnvironmentId("env-contract"),
@@ -625,6 +632,7 @@ describe("deriving the error contract from declarations (data-http.ts unwrapData
     "dek-wrap-rejected": "DekWrapRejected",
     "dek-wrap-exists": "DekWrapExists",
     "dek-wrap-not-found": "DekWrapNotFound",
+    "wrap-upload-not-found": "WrapUploadNotFound",
     "rotation-flag-not-found": "RotationFlagNotFound",
     "limit-exceeded": "DataLimitExceeded",
     "rotation-proposal-not-found": "RotationProposalNotFound",

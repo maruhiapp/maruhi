@@ -73,6 +73,7 @@ export {
   type StoredVersionMeta,
   type VariableRow,
 } from "./data-store.ts";
+export { type StoredWrapUpload } from "./data-store-upload-queries.ts";
 export {
   acceptEnvManifest,
   acceptEnvManifestForCreation,

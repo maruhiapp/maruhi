@@ -22,6 +22,8 @@ import { makeAttestationQueries } from "./data-store-attestation-queries.ts";
 import { makeEnvironmentQueries } from "./data-store-environment-queries.ts";
 import { makeProposalQueries } from "./data-store-proposal-queries.ts";
 import { makeSettingsQueries } from "./data-store-settings-queries.ts";
+import type { WrapUploadOps } from "./data-store-upload-queries.ts";
+import { makeUploadQueries } from "./data-store-upload-queries.ts";
 import { makeVariableQueries } from "./data-store-variable-queries.ts";
 import { makeVersionQueries } from "./data-store-version-queries.ts";
 import { makeWrapQueries } from "./data-store-wrap-queries.ts";
@@ -227,7 +229,7 @@ export interface StoredHeadAttestation {
   readonly attesterKeyFingerprintHex: KeyFingerprintHex;
 }
 
-export interface DataStoreShape {
+export interface DataStoreShape extends WrapUploadOps {
   readonly findEnvironment: (environmentId: EnvironmentId) => Effect.Effect<EnvironmentRow | null>;
   readonly countEnvironments: Effect.Effect<ResourceCounts>;
   readonly environmentNameTaken: (
@@ -318,6 +320,13 @@ export interface DataStoreShape {
     environmentId: EnvironmentId,
     epoch: number,
   ) => Effect.Effect<number>;
+  readonly firstWrapOfEpoch: (
+    environmentId: EnvironmentId,
+    epoch: number,
+  ) => Effect.Effect<{
+    readonly recipientUserId: UserId;
+    readonly storedRecipientEncPubDigestHex: string;
+  } | null>;
   readonly countWrapRows: Effect.Effect<number>;
   readonly listWrapSlots: (
     environmentId: EnvironmentId,
@@ -434,5 +443,6 @@ export const dataStoreLayer = (sql: SqlStorage): Layer.Layer<DataStore> =>
     ...makeSettingsQueries(sql),
     ...makeAttestationQueries(sql),
     ...makeProposalQueries(sql),
+    ...makeUploadQueries(sql),
     write: makeWriteOps(sql),
   }));

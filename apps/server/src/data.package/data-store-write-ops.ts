@@ -106,6 +106,11 @@ export const makeWriteOps = (sql: SqlStorage): DataWriteOps => ({
     sql.exec("DELETE FROM environment_meta_statements WHERE environment_id = ?", environmentId);
     sql.exec("DELETE FROM variable_versions WHERE environment_id = ?", environmentId);
     sql.exec("DELETE FROM dek_wraps WHERE environment_id = ?", environmentId);
+    sql.exec(
+      "DELETE FROM wrap_upload_wraps WHERE upload_id IN (SELECT upload_id FROM wrap_uploads WHERE environment_id = ?)",
+      environmentId,
+    );
+    sql.exec("DELETE FROM wrap_uploads WHERE environment_id = ?", environmentId);
     sql.exec("DELETE FROM environment_manifests WHERE environment_id = ?", environmentId);
 
     sql.exec("DELETE FROM environment_checkpoints WHERE environment_id = ?", environmentId);

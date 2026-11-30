@@ -25,7 +25,7 @@ import {
   rejectData,
   withSigningDevice,
 } from "./data.package/index.ts";
-import { MAX_DEK_WRAPS_PER_REQUEST } from "./policy.ts";
+import { MAX_DEK_WRAPS_PER_REQUEST, MAX_DEK_WRAPS_PER_UPLOAD } from "./policy.ts";
 import { ensureWrapRowCapacity } from "./quotas.ts";
 
 export function wrapRefKey(ref: {
@@ -58,6 +58,17 @@ export function checkWrapRequestCount(count: number): DataRejection | null {
       kind: "limit-exceeded",
       resource: "dek-wraps-per-request",
       limit: MAX_DEK_WRAPS_PER_REQUEST,
+    };
+  }
+  return null;
+}
+
+export function checkWrapUploadCount(count: number): DataRejection | null {
+  if (count > MAX_DEK_WRAPS_PER_UPLOAD) {
+    return {
+      kind: "limit-exceeded",
+      resource: "dek-wraps-per-upload",
+      limit: MAX_DEK_WRAPS_PER_UPLOAD,
     };
   }
   return null;
@@ -128,11 +139,11 @@ export function allRecipientsAreOwnDevices(
 function checkOneWrap(
   state: ChainState,
   environmentId: EnvironmentId,
-  currentEpoch: number,
+  epochs: { readonly min: number; readonly max: number },
   wrap: DekWrapInput,
   seen: Set<string>,
 ): DataRejection | null {
-  if (wrap.epoch < 1 || wrap.epoch > currentEpoch) {
+  if (wrap.epoch < epochs.min || wrap.epoch > epochs.max) {
     return { kind: "dek-wrap-rejected", reason: "epoch-out-of-range" };
   }
   const recipientRejection = checkWrapRecipient(state, environmentId, wrap);
@@ -147,19 +158,15 @@ function checkOneWrap(
   return null;
 }
 
-function checkWrapRecipients(
+export function checkWrapRecipients(
   state: ChainState,
   environmentId: EnvironmentId,
-  currentEpoch: number,
+  epochs: { readonly min: number; readonly max: number },
   wraps: readonly DekWrapInput[],
 ): DataRejection | null {
-  const countRejection = checkWrapRequestCount(wraps.length);
-  if (countRejection !== null) {
-    return countRejection;
-  }
   const seen = new Set<string>();
   for (const wrap of wraps) {
-    const rejection = checkOneWrap(state, environmentId, currentEpoch, wrap, seen);
+    const rejection = checkOneWrap(state, environmentId, epochs, wrap, seen);
     if (rejection !== null) {
       return rejection;
     }
@@ -204,7 +211,7 @@ const importSignerKey = Effect.fn("dek-wraps.importSignerKey")(function* (
   return yield* cryptoEffect(() => importSigningPublicKey(signerKeyBytes)).pipe(Effect.orDie);
 });
 
-const ensureWrapSignatures = Effect.fn("dek-wraps.ensureWrapSignatures")(function* (
+export const ensureWrapSignatures = Effect.fn("dek-wraps.ensureWrapSignatures")(function* (
   projectId: ProjectId,
   environmentId: EnvironmentId,
   caller: ChainMember,
@@ -227,21 +234,33 @@ const ensureWrapSignatures = Effect.fn("dek-wraps.ensureWrapSignatures")(functio
   return signer;
 });
 
+export type WrapRegistration = "append" | "initial";
+
 const checkWrapSets = Effect.fn("dek-wraps.checkWrapSets")(function* (
   environmentId: EnvironmentId,
   state: ChainState,
   wraps: readonly DekWrapInput[],
+  registration: WrapRegistration,
 ) {
   const store = yield* DataStore;
   const epochs = [...new Set(wraps.map((wrap) => wrap.epoch))];
   for (const epoch of epochs) {
     const epochWraps = wraps.filter((wrap) => wrap.epoch === epoch);
     const existing = yield* store.countWrapsForEpoch(environmentId, epoch);
-    if (existing === 0) {
+    if (registration === "initial") {
+      if (existing !== 0) {
+        const occupied = yield* store.firstWrapOfEpoch(environmentId, epoch);
+        if (occupied !== null) {
+          return yield* rejectData({ kind: "dek-wrap-exists", epoch, ...occupied });
+        }
+      }
       if (epochWraps.length !== expectedWrapRecipientCount(state, environmentId)) {
         return yield* rejectData({ kind: "dek-wrap-rejected", reason: "recipient-missing" });
       }
       continue;
+    }
+    if (existing === 0) {
+      return yield* rejectData({ kind: "dek-wrap-rejected", reason: "epoch-unregistered" });
     }
     for (const wrap of epochWraps) {
       const stored = yield* store.wrapStoredRecipient(
@@ -263,20 +282,23 @@ const checkWrapSets = Effect.fn("dek-wraps.checkWrapSets")(function* (
 });
 
 export const ensureWrapSetAcceptable = Effect.fn("dek-wraps.ensureWrapSetAcceptable")(function* (
-  projectId: ProjectId,
-  environmentId: EnvironmentId,
-  state: ChainState,
-  caller: ChainMember,
-  currentEpoch: number,
+  input: {
+    readonly projectId: ProjectId;
+    readonly environmentId: EnvironmentId;
+    readonly state: ChainState;
+    readonly caller: ChainMember;
+    readonly epochs: { readonly min: number; readonly max: number };
+    readonly registration: WrapRegistration;
+  },
   wraps: readonly DekWrapInput[],
 ) {
-  const rejection = checkWrapRecipients(state, environmentId, currentEpoch, wraps);
+  const rejection = checkWrapRecipients(input.state, input.environmentId, input.epochs, wraps);
   if (rejection !== null) {
     return yield* rejectData(rejection);
   }
   yield* ensureWrapRowCapacity(wraps.length);
-  yield* checkWrapSets(environmentId, state, wraps);
-  return yield* ensureWrapSignatures(projectId, environmentId, caller, wraps);
+  yield* checkWrapSets(input.environmentId, input.state, wraps, input.registration);
+  return yield* ensureWrapSignatures(input.projectId, input.environmentId, input.caller, wraps);
 });
 
 export function dekRegisteredEvent(

@@ -417,7 +417,7 @@ describe("acceptance-path wiring â€” a DO at or above the rejection threshold (Â
                   parentHeadHashHex: fixture.head.hashHex,
                   entry: createEnv.entry as ChainEntry & { readonly op: "create_environment" },
                   statement: dummyEnvStatement("New"),
-                  deks: [],
+                  wrapUploadId: "00".repeat(16),
                   manifest: dummyManifest(),
                   checkpoint: checkpoint.entry as ChainEntry & { readonly op: "checkpoint" },
                 },
@@ -677,7 +677,7 @@ describe("acceptance-path wiring â€” a DO at or above the rejection threshold (Â
               {
                 parentHeadHashHex: fixture.head.hashHex,
                 entry: rotate.entry as ChainEntry & { readonly op: "rotate_epoch" },
-                deks: [],
+                wrapUploadId: "00".repeat(16),
                 manifest: dummyManifest(),
                 checkpoint: checkpoint.entry as ChainEntry & { readonly op: "checkpoint" },
               },

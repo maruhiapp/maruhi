@@ -48,13 +48,19 @@ export const registerDekWrapsProgram = Effect.fn("programs-dek.registerDekWrapsP
   }
   yield* requireActiveEnvironment(environmentId);
   yield* ensureStorageAdmitsGrowth;
-  const currentEpoch = currentEpochOf(state, environmentId);
+  const countRejection = checkWrapRequestCount(wraps.length);
+  if (countRejection !== null) {
+    return yield* rejectData(countRejection);
+  }
   const signer = yield* ensureWrapSetAcceptable(
-    projectId,
-    environmentId,
-    state,
-    member,
-    currentEpoch,
+    {
+      projectId,
+      environmentId,
+      state,
+      caller: member,
+      epochs: { min: 1, max: currentEpochOf(state, environmentId) },
+      registration: "append",
+    },
     wraps,
   );
   if (signer === null) {

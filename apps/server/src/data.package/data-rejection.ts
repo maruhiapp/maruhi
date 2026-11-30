@@ -14,7 +14,9 @@ export type DekWrapRejectReason =
   | "duplicate-recipient"
   | "epoch-out-of-range"
   | "scope-out-of-range"
-  | "signature-invalid";
+  | "signature-invalid"
+  | "upload-unknown"
+  | "epoch-unregistered";
 
 export type ValueSignatureRejectReason =
   | "signature-invalid"
@@ -58,6 +60,8 @@ export type DataLimitResource =
   | "environment-ciphertext-bytes"
   | "project-ciphertext-bytes"
   | "dek-wraps-per-request"
+  | "dek-wraps-per-upload"
+  | "staged-wrap-bytes"
   | "dek-wrap-rows"
   | "rotation-dismissals-per-request"
   | "project-storage-bytes";
@@ -129,6 +133,7 @@ export type DataRejection =
       readonly recipientUserId: UserId | KeyFingerprintHex;
       readonly storedRecipientEncPubDigestHex: string;
     }
+  | { readonly kind: "wrap-upload-not-found" }
   | {
       readonly kind: "dek-wrap-not-found";
       readonly epoch: number;

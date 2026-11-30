@@ -44,6 +44,7 @@ import {
   VariableConflictError,
   VariableNotFoundError,
   VersionConflictError,
+  WrapUploadNotFoundError,
 } from "@maruhi/api-schema";
 import { ChainInvalidError } from "@maruhi/core";
 import { Schema, SchemaIssue } from "effect";
@@ -113,6 +114,9 @@ function renderDataLimit(error: DataLimitExceededError): string {
   }
   if (error.resource === "environment-ciphertext-bytes") {
     return `The environment's current values would exceed the server's per-environment limit (${error.limit} bytes of ciphertext in total — AUTH_SPEC §12-8: a pull returns them all in one response). Delete values this environment no longer needs, or move some to another environment, then retry`;
+  }
+  if (error.resource === "staged-wrap-bytes") {
+    return `The server is holding as many staged DEK wraps as it allows for this project (${error.limit} bytes — AUTH_SPEC §12-12). Other members' uploads expire within an hour or commit; retry later`;
   }
   return `Exceeds a server acceptance limit (${error.resource} limit ${error.limit})`;
 }
@@ -300,6 +304,11 @@ const renderers: readonly Renderer[] = [
     (e) => `DEK wrap not found (epoch=${e.epoch}, recipient=${displayText(e.recipientUserId)})`,
   ),
   when(
+    isInstanceOf(WrapUploadNotFoundError),
+    () =>
+      "The staged DEK wrap upload is gone (expired after an hour, replaced by another upload of yours, or dropped after a membership change). Re-run the command to stage it again",
+  ),
+  when(
     isInstanceOf(LeaseUnauthorizedError),
     (e) =>
       `The OIDC token was rejected by the lease endpoint (${e.reason}). Check the token's issuer, audience, and validity window (AUTH_SPEC §14-1)`,
@@ -419,6 +428,7 @@ export function isServerRejection(error: unknown): boolean {
     VariableConflictError,
     VariableNotFoundError,
     VersionConflictError,
+    WrapUploadNotFoundError,
   ].some((ctor) => error instanceof ctor);
 }
 

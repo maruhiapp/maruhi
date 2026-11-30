@@ -172,6 +172,8 @@ export const DataLimitResourceSchema = Schema.Literals([
   "environment-ciphertext-bytes",
   "project-ciphertext-bytes",
   "dek-wraps-per-request",
+  "dek-wraps-per-upload",
+  "staged-wrap-bytes",
   "dek-wrap-rows",
   "rotation-dismissals-per-request",
   "project-storage-bytes",

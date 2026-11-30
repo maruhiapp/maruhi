@@ -227,13 +227,34 @@ export async function submitComposite(
       valuesDigestHex: await valuesDigestOf([]),
     }),
   });
+  const requestHeaders = { ...JSON_HEADERS, ...(headers ?? bearer(tokenFor(entry.actor.userId))) };
+  const uploads = `${BASE}/projects/${vectorProjectId}/environments/${environmentId}/wrap-uploads`;
+  const opened = await SELF.fetch(uploads, {
+    method: "POST",
+    headers: requestHeaders,
+    body: JSON.stringify({ epoch }),
+  });
+  let wrapUploadId = "00".repeat(16);
+  if (opened.status === 200) {
+    wrapUploadId = ((await opened.json()) as { uploadId: string }).uploadId;
+    if (deks.length > 0) {
+      const part = await SELF.fetch(`${uploads}/${wrapUploadId}/parts`, {
+        method: "POST",
+        headers: requestHeaders,
+        body: JSON.stringify({ deks }),
+      });
+      if (part.status !== 200) {
+        return part;
+      }
+    }
+  }
   const body =
     entry.op === "create_environment"
-      ? { parentHeadHashHex: entry.prevHashHex, entry, statement, deks, manifest, checkpoint }
-      : { parentHeadHashHex: entry.prevHashHex, entry, deks, manifest, checkpoint };
+      ? { parentHeadHashHex: entry.prevHashHex, entry, statement, wrapUploadId, manifest, checkpoint }
+      : { parentHeadHashHex: entry.prevHashHex, entry, wrapUploadId, manifest, checkpoint };
   const response = await SELF.fetch(url, {
     method: "POST",
-    headers: { ...JSON_HEADERS, ...(headers ?? bearer(tokenFor(entry.actor.userId))) },
+    headers: requestHeaders,
     body: JSON.stringify(body),
   });
   if (response.status === 200) {

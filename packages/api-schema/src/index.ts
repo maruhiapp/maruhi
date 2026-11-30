@@ -123,6 +123,9 @@ export {
   VariableVersionHistorySchema,
   VariableVersionSchema,
   VariableVersionValuesSchema,
+  WrapUploadOpenSchema,
+  WrapUploadPartResultSchema,
+  wrapUploadsGroup,
 } from "./data-api.ts";
 export {
   InvitationListSchema,
@@ -324,6 +327,7 @@ export {
   VariableConflictError,
   VariableNotFoundError,
   VersionConflictError,
+  WrapUploadNotFoundError,
 } from "./errors.package/index.ts";
 export {
   ChainHeadSchema,

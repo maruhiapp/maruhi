@@ -11,6 +11,8 @@ export const DekWrapRejectReasonSchema = Schema.Literals([
   "epoch-out-of-range",
   "scope-out-of-range",
   "signature-invalid",
+  "upload-unknown",
+  "epoch-unregistered",
 ]);
 
 export class DekWrapRejectedError extends Schema.TaggedError<DekWrapRejectedError>()(
@@ -27,6 +29,12 @@ export class DekWrapExistsError extends Schema.TaggedError<DekWrapExistsError>()
     storedRecipientEncPubDigestHex: Sha256Hex,
   },
   { httpApiStatus: 409 },
+) {}
+
+export class WrapUploadNotFoundError extends Schema.TaggedError<WrapUploadNotFoundError>()(
+  "WrapUploadNotFound",
+  {},
+  { httpApiStatus: 404 },
 ) {}
 
 export class DekWrapNotFoundError extends Schema.TaggedError<DekWrapNotFoundError>()(
