@@ -100,7 +100,7 @@ export class CompositeRequiredError extends Schema.TaggedError<CompositeRequired
 
 export class DeviceLimitError extends Schema.TaggedError<DeviceLimitError>()(
   "DeviceLimit",
-  { limit: Schema.Number },
+  { scope: Schema.Literals(["member", "project"]), limit: Schema.Number },
   { httpApiStatus: 422 },
 ) {}
 

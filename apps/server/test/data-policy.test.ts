@@ -10,8 +10,22 @@ import {
   schemaPolicyGroup,
   variablesGroup,
 } from "@maruhi/api-schema";
-import { generateDek } from "@maruhi/crypto";
-import { signEntryAt, testEnvironmentId, testProjectId, testVariableId } from "@maruhi/test-kit";
+import { generateDek, verifyChain } from "@maruhi/crypto";
+import {
+  addDeviceOp,
+  addMemberOp,
+  approveOp,
+  buildChain,
+  genesisOp,
+  grantServerOp,
+  innerOf,
+  proposeOp,
+  removeMemberOp,
+  signEntryAt,
+  testEnvironmentId,
+  testProjectId,
+  testVariableId,
+} from "@maruhi/test-kit";
 import { Cause, Effect, Exit } from "effect";
 import type { HttpApiEndpoint } from "effect/http-api";
 import { describe, expect, it } from "vite-plus/test";
@@ -25,9 +39,12 @@ import {
   MAX_DEK_WRAPS_PER_REQUEST,
   MAX_ENVIRONMENT_ROWS,
   MAX_PROJECT_DEK_WRAP_ROWS,
+  MAX_RECIPIENT_KEYS_PER_PROJECT,
+  MAX_REQUEST_BODY_BYTES,
   MAX_VARIABLE_ROWS_PER_ENVIRONMENT,
 } from "../src/policy.ts";
-import { wrapRowsExceeded } from "../src/quotas.ts";
+import { currentRecipientKeys, recipientKeyGrowth } from "../src/programs/programs-chain.ts";
+import { recipientKeysExceeded, wrapRowsExceeded } from "../src/quotas.ts";
 import { identityOf, vectorKeyOf, wrapDekForAll } from "./support/data-crypto.ts";
 import {
   ALL_MEMBERS,
@@ -203,7 +220,7 @@ describe("quantity policy (the rest of §12-8: environment / variable / wrap cou
     });
   });
 
-  it("caps DEK wraps per request (422 dek-wraps-per-request; at maruhi/v2 sizes the body cap answers 413 first)", async () => {
+  it("caps DEK wraps per request (422 dek-wraps-per-request; one over the cap still fits the body cap)", async () => {
     expect(checkWrapRequestCount(MAX_DEK_WRAPS_PER_REQUEST)).toBeNull();
     expect(checkWrapRequestCount(MAX_DEK_WRAPS_PER_REQUEST + 1)).toEqual({
       kind: "limit-exceeded",
@@ -215,16 +232,48 @@ describe("quantity policy (the rest of §12-8: environment / variable / wrap cou
       suite: "maruhi/v2",
       epoch: 1,
       recipientClass: "member" as const,
-      recipientUserId: `u${index}`,
+      recipientUserId: `u${index}`.padEnd(26, "0"),
       recipientEncPubDigestHex: "ab".repeat(32),
       encHex: "cd".repeat(1120),
       ciphertextHex: "ef".repeat(48),
       signatureHex: "00".repeat(64),
     }));
+    const body = JSON.stringify({ deks });
+    expect(body.length).toBeLessThan(MAX_REQUEST_BODY_BYTES);
     const response = await requestJson("POST", `/environments/${ENV}/deks`, token(MEMBER), {
       deks,
     });
-    expect(response.status).toBe(413);
+    expect(response.status).toBe(422);
+    await expect(response.json()).resolves.toMatchObject({
+      resource: "dek-wraps-per-request",
+      limit: MAX_DEK_WRAPS_PER_REQUEST,
+    });
+  });
+
+  it("caps current device and server keys per project, and wraps per request at the same number (§12-8)", async () => {
+    expect(MAX_DEK_WRAPS_PER_REQUEST).toBe(MAX_RECIPIENT_KEYS_PER_PROJECT);
+    expect(recipientKeysExceeded(MAX_RECIPIENT_KEYS_PER_PROJECT - 1, 1)).toBe(false);
+    expect(recipientKeysExceeded(MAX_RECIPIENT_KEYS_PER_PROJECT, 1)).toBe(true);
+    expect(recipientKeysExceeded(MAX_RECIPIENT_KEYS_PER_PROJECT, 0)).toBe(false);
+    const grant = await grantServerOp([]);
+    const built = await buildChain([
+      { actor: identityOf(OWNER), operation: genesisOp(identityOf(OWNER)) },
+      { actor: identityOf(OWNER), operation: addMemberOp(identityOf(MEMBER), "member") },
+      { actor: identityOf(OWNER), operation: grant },
+    ]);
+    const verified = await verifyChain(built.entries);
+    if (!verified.ok) throw new Error("the fixture chain does not verify");
+    const state = verified.value;
+    expect(currentRecipientKeys(state)).toBe(3);
+    expect(recipientKeyGrowth(addMemberOp(identityOf(READER), "reader"), state)).toBe(1);
+    expect(recipientKeyGrowth(addDeviceOp(identityOf(READER), "member"), state)).toBe(1);
+    expect(recipientKeyGrowth(await grantServerOp([]), state)).toBe(1);
+    expect(recipientKeyGrowth(grant, state)).toBe(0);
+    expect(recipientKeyGrowth(removeMemberOp(identityOf(MEMBER)), state)).toBe(0);
+    expect(
+      recipientKeyGrowth(proposeOp(innerOf(addMemberOp(identityOf(READER), "reader"))), state),
+    ).toBe(0);
+    expect(recipientKeyGrowth(approveOp("00".repeat(32)), state)).toBe(0);
   });
 
   it("caps cumulative dek-wrap rows across every insertion path (422 §12-8, unit + plumbing)", async () => {
@@ -516,7 +565,7 @@ describe("deriving the error contract from declarations (data-http.ts unwrapData
       reason: "duplicate-name",
     },
     "composite-required": { kind: "composite-required", op: "create_environment" },
-    "device-limit": { kind: "device-limit", limit: 16 },
+    "device-limit": { kind: "device-limit", scope: "member", limit: 16 },
     "proposal-limit": { kind: "proposal-limit", reason: "pending-proposals", limit: 32 },
     "checkpoint-state-mismatch": {
       kind: "checkpoint-state-mismatch",

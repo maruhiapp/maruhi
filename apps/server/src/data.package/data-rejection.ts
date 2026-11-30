@@ -48,6 +48,8 @@ export type CheckpointMismatchReason =
 
 export type ProposalLimitReason = "pending-proposals" | "proposal-lifetime";
 
+type DeviceLimitScope = "member" | "project";
+
 export type DataLimitResource =
   | "environments"
   | "environment-rows"
@@ -77,7 +79,11 @@ export type DataRejection =
       readonly kind: "composite-required";
       readonly op: "create_environment" | "rotate_epoch" | "delete_environment";
     }
-  | { readonly kind: "device-limit"; readonly limit: number }
+  | {
+      readonly kind: "device-limit";
+      readonly scope: DeviceLimitScope;
+      readonly limit: number;
+    }
   | {
       readonly kind: "proposal-limit";
       readonly reason: ProposalLimitReason;

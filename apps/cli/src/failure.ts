@@ -235,10 +235,10 @@ const renderers: readonly Renderer[] = [
     (e) =>
       `This operation (${e.op}) is only accepted through the compound endpoint (AUTH_SPEC §12-4)`,
   ),
-  when(
-    isInstanceOf(DeviceLimitError),
-    (e) =>
-      `This project already has the maximum number of active devices for that member (${e.limit}). Revoke a device first (\`maruhi device revoke\`), then re-run`,
+  when(isInstanceOf(DeviceLimitError), (e) =>
+    e.scope === "member"
+      ? `This project already has the maximum number of active devices for that member (${e.limit}). Revoke a device first (\`maruhi device revoke\`), then re-run`
+      : `This project already has the maximum number of active device and server keys (${e.limit}). Revoke a device, remove a member or revoke a server grant first, then re-run`,
   ),
   when(isInstanceOf(ProposalLimitError), (e) =>
     e.reason === "pending-proposals"

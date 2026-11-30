@@ -278,7 +278,8 @@ const rejectionErrors = {
       reason: rejection.reason,
     }),
   "composite-required": (rejection) => new CompositeRequiredError({ op: rejection.op }),
-  "device-limit": (rejection) => new DeviceLimitError({ limit: rejection.limit }),
+  "device-limit": (rejection) =>
+    new DeviceLimitError({ scope: rejection.scope, limit: rejection.limit }),
   "proposal-limit": (rejection) =>
     new ProposalLimitError({ reason: rejection.reason, limit: rejection.limit }),
   "checkpoint-state-mismatch": (rejection) =>

@@ -13,6 +13,7 @@ import {
   MAX_PROJECT_CIPHERTEXT_TOTAL_BYTES,
   MAX_PROJECT_DEK_WRAP_ROWS,
   MAX_PROPOSAL_LIFETIME_MS,
+  MAX_RECIPIENT_KEYS_PER_PROJECT,
   MAX_VARIABLE_ROWS_PER_ENVIRONMENT,
 } from "./policy.ts";
 
@@ -128,6 +129,10 @@ export const ensureProjectCapacity = Effect.fn("quotas.ensureProjectCapacity")(f
     });
   }
 });
+
+export function recipientKeysExceeded(currentKeys: number, addedKeys: number): boolean {
+  return currentKeys + addedKeys > MAX_RECIPIENT_KEYS_PER_PROJECT;
+}
 
 export function wrapRowsExceeded(storedRows: number, addedRows: number): boolean {
   return storedRows + addedRows > MAX_PROJECT_DEK_WRAP_ROWS;

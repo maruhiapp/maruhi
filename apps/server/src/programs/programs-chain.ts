@@ -1,5 +1,5 @@
 import type { UserId } from "@maruhi/core";
-import type { ChainEntry, ChainState, Role } from "@maruhi/crypto";
+import type { ChainEntry, ChainOperation, ChainState, Role } from "@maruhi/crypto";
 import { Clock, Data, Effect } from "effect";
 
 import type { AuditStore } from "../audit-store.ts";
@@ -17,8 +17,8 @@ import { commitAcceptedEntry } from "../do/chain-commit.ts";
 import type { StateCache } from "../do/chain-store.ts";
 import { ChainStore, deriveStoredState, updateStateCache } from "../do/chain-store.ts";
 import { ensureProjectDoTables } from "../do/do-schema.ts";
-import { MAX_DEVICES_PER_MEMBER } from "../policy.ts";
-import { ensureProposalAdmitted } from "../quotas.ts";
+import { MAX_DEVICES_PER_MEMBER, MAX_RECIPIENT_KEYS_PER_PROJECT } from "../policy.ts";
+import { ensureProposalAdmitted, recipientKeysExceeded } from "../quotas.ts";
 import type { StorageMeter } from "../storage-guard.ts";
 import { ensureStorageAdmitsGrowth } from "../storage-guard.ts";
 
@@ -143,6 +143,32 @@ function growsAccessSet(entry: ChainEntry, state: ChainState): boolean {
 
 const isGrowthOp = (op: ChainEntry["op"]): boolean => op === "add_member" || op === "grant_server";
 
+function appliedOperation(operation: ChainOperation, state: ChainState) {
+  if (operation.op === "approve") {
+    return state.pendingProposals.get(operation.payload.proposalHashHex)?.inner;
+  }
+  return operation.op === "propose" ? undefined : operation;
+}
+
+export function recipientKeyGrowth(operation: ChainOperation, state: ChainState): number {
+  const applied = appliedOperation(operation, state);
+  if (applied?.op === "add_member" || applied?.op === "add_device") {
+    return 1;
+  }
+  if (applied?.op === "grant_server") {
+    return state.serverGrants.has(applied.payload.serverKeyFingerprintHex) ? 0 : 1;
+  }
+  return 0;
+}
+
+export function currentRecipientKeys(state: ChainState): number {
+  let keys = state.serverGrants.size;
+  for (const member of state.members.values()) {
+    keys += member.devices.size;
+  }
+  return keys;
+}
+
 export const appendProgram = Effect.fn("programs-chain.appendProgram")(function* (
   parentHeadHashHex: string,
   entry: ChainEntry,
@@ -177,8 +203,21 @@ export const appendProgram = Effect.fn("programs-chain.appendProgram")(function*
   if (entry.op === "add_device") {
     const active = chain.state.members.get(callerUserId)?.devices.size ?? 0;
     if (active >= MAX_DEVICES_PER_MEMBER) {
-      return yield* rejectData({ kind: "device-limit", limit: MAX_DEVICES_PER_MEMBER });
+      return yield* rejectData({
+        kind: "device-limit",
+        scope: "member",
+        limit: MAX_DEVICES_PER_MEMBER,
+      });
     }
+  }
+  if (
+    recipientKeysExceeded(currentRecipientKeys(chain.state), recipientKeyGrowth(entry, chain.state))
+  ) {
+    return yield* rejectData({
+      kind: "device-limit",
+      scope: "project",
+      limit: MAX_RECIPIENT_KEYS_PER_PROJECT,
+    });
   }
   yield* ensureParentHead(chain, parentHeadHashHex);
   const { canonicalBytes, applied } = yield* verifyAcceptableEntry(chain, entry);

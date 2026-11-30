@@ -440,6 +440,7 @@ describe("add_device acceptance and mirror (CRYPTO_SPEC §6.2 / AUDIT_SPEC §3.4
     expect(rejected.status).toBe(422);
     expect(await errorBody(rejected)).toEqual({
       _tag: "DeviceLimit",
+      scope: "member",
       limit: MAX_DEVICES_PER_MEMBER,
     });
     const first = devices[0];
