@@ -4,6 +4,8 @@ import {
   exportEncryptionPublicKey,
   importEncryptionPrivateSeed,
   importEncryptionPublicKey,
+  XWING_KNOWN_ANSWER,
+  xwingKnownAnswerHolds,
 } from "../../src/index.ts";
 import hpkePqVectors from "../../test-vectors/hpke/hpke-pq-draft05-base-mlkem768x25519-hkdfsha256-chacha20poly1305.json" with { type: "json" };
 import xwingVectors from "../../test-vectors/hpke/xwing-draft-connolly-cfrg-xwing-kem-11.json" with { type: "json" };
@@ -45,6 +47,31 @@ export async function xwingKatChecks(): Promise<CheckResult[]> {
     await seedChecks(c, `xwing-kat ${i}`, v.seed, v.pk);
     await decapChecks(c, `xwing-kat ${i}`, { seedHex: v.seed, encHex: v.ct, ssHex: v.ss });
   }
+  const [first] = xwingVectors;
+  c.push(
+    "xwing-kat: the runtime self-test carries draft-11 vector 0",
+    first !== undefined &&
+      XWING_KNOWN_ANSWER.seedHex === first.seed &&
+      XWING_KNOWN_ANSWER.ciphertextHex === first.ct &&
+      XWING_KNOWN_ANSWER.sharedSecretHex === first.ss,
+  );
+  c.push("xwing-kat: the runtime self-test passes", await xwingKnownAnswerHolds());
+  const flipped = `${XWING_KNOWN_ANSWER.sharedSecretHex.slice(0, -2)}${XWING_KNOWN_ANSWER.sharedSecretHex.endsWith("00") ? "01" : "00"}`;
+  c.push(
+    "xwing-kat: the self-test fails on a wrong shared secret",
+    !(await xwingKnownAnswerHolds({ ...XWING_KNOWN_ANSWER, sharedSecretHex: flipped })),
+  );
+  c.push(
+    "xwing-kat: the self-test fails on a truncated ciphertext",
+    !(await xwingKnownAnswerHolds({
+      ...XWING_KNOWN_ANSWER,
+      ciphertextHex: XWING_KNOWN_ANSWER.ciphertextHex.slice(0, -2),
+    })),
+  );
+  c.push(
+    "xwing-kat: the self-test fails on malformed hex",
+    !(await xwingKnownAnswerHolds({ ...XWING_KNOWN_ANSWER, seedHex: "zz" })),
+  );
   for (const v of hpkePqVectors) {
     c.push("hpke-pq: KEM id 0x647a", v.kem_id === 0x647a);
     await seedChecks(c, "hpke-pq", v.skRm, v.pkRm);

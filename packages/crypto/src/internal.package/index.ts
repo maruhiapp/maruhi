@@ -103,6 +103,7 @@ export {
   type ServerKeyCandidate,
   serverKeyUniquenessReason,
 } from "./key-uniqueness.ts";
+export { XWING_KNOWN_ANSWER, xwingKnownAnswerHolds } from "./xwing-self-test.ts";
 export { type AuditHeadRow, computeAuditHeadHash, computeAuditRowDigest } from "./audit-head.ts";
 export {
   buildDekCommitmentBytes,

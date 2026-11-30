@@ -207,6 +207,7 @@ export {
   type ServerKeyCandidate,
   serverKeyUniquenessReason,
 } from "./internal.package/index.ts";
+export { XWING_KNOWN_ANSWER, xwingKnownAnswerHolds } from "./internal.package/index.ts";
 export {
   type AuditHeadRow,
   computeAuditHeadHash,

@@ -11,6 +11,7 @@ import {
   type LeaseWrapContext,
   unwrapDek,
   wrapLeaseDek,
+  xwingKnownAnswerHolds,
 } from "@maruhi/crypto";
 import { Context, Data, Effect, Redacted } from "effect";
 
@@ -61,15 +62,27 @@ interface DerivedServerKey {
 class ServerKeyUnusableError extends Data.TaggedError("ServerKeyUnusable")<object> {}
 const unusable = new ServerKeyUnusableError();
 
+type KnownAnswerCheck = () => Promise<boolean>;
+
 const derive: (
   seedHex: Redacted.Redacted<string> | undefined,
+  knownAnswerHolds: KnownAnswerCheck,
 ) => Effect.Effect<DerivedServerKey | null> = Effect.fn("server-key.derive")(
-  function* (seedHex: Redacted.Redacted<string> | undefined) {
+  function* (seedHex: Redacted.Redacted<string> | undefined, knownAnswerHolds: KnownAnswerCheck) {
     if (seedHex === undefined) {
       return null;
     }
     const seed = decodeHex(Redacted.value(seedHex));
     if (seed === null || seed.length !== SEED_BYTES) {
+      return null;
+    }
+    const holds = yield* cryptoPromise("xwingKnownAnswerHolds", knownAnswerHolds).pipe(
+      Effect.orElseSucceed(() => false),
+    );
+    if (!holds) {
+      yield* Effect.logError(
+        "the X-Wing known-answer self-test failed; server-key operations are refused",
+      );
       return null;
     }
     const pair = yield* Effect.acquireUseRelease(
@@ -103,8 +116,11 @@ export function makeServerKeyFromEnv(
   return readWorkerSecret(raw, "SERVER_ENC_KEY_IKM").pipe(Effect.map(makeServerKey));
 }
 
-export function makeServerKey(seedHex: Redacted.Redacted<string> | undefined): ServerKeyShape {
-  const derived = Effect.runSync(Effect.cached(derive(seedHex)));
+export function makeServerKey(
+  seedHex: Redacted.Redacted<string> | undefined,
+  knownAnswerHolds: KnownAnswerCheck = () => xwingKnownAnswerHolds(),
+): ServerKeyShape {
+  const derived = Effect.runSync(Effect.cached(derive(seedHex, knownAnswerHolds)));
   const shared = Effect.uninterruptible(derived);
   return {
     info: Effect.map(shared, (key) => key?.info ?? null),
