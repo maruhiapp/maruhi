@@ -2,12 +2,12 @@ import type { EnvironmentId, ProjectId } from "@maruhi/core";
 import { cryptoEffect, cryptoPromise, serverKeyFingerprintHex } from "@maruhi/core";
 import {
   decodeHex,
-  deriveEncryptionKeyPair,
   encodeHex,
   type EncryptionKeyPair,
   exportEncryptionPublicKey,
   importEncryptionPublicKey,
   type KeyFingerprintHex,
+  importEncryptionPrivateSeed,
   type LeaseWrapContext,
   unwrapDek,
   wrapLeaseDek,
@@ -17,7 +17,7 @@ import { Context, Data, Effect, Redacted } from "effect";
 import type { WireSuite } from "./data.package/index.ts";
 import { readWorkerSecret, type SecretBindingValue } from "./worker-env.ts";
 
-const IKM_BYTES = 32;
+const SEED_BYTES = 32;
 
 export interface ServerKeyInfo {
   readonly serverEncPubHex: string;
@@ -62,17 +62,21 @@ class ServerKeyUnusableError extends Data.TaggedError("ServerKeyUnusable")<objec
 const unusable = new ServerKeyUnusableError();
 
 const derive: (
-  ikmHex: Redacted.Redacted<string> | undefined,
+  seedHex: Redacted.Redacted<string> | undefined,
 ) => Effect.Effect<DerivedServerKey | null> = Effect.fn("server-key.derive")(
-  function* (ikmHex: Redacted.Redacted<string> | undefined) {
-    if (ikmHex === undefined) {
+  function* (seedHex: Redacted.Redacted<string> | undefined) {
+    if (seedHex === undefined) {
       return null;
     }
-    const ikm = decodeHex(Redacted.value(ikmHex));
-    if (ikm === null || ikm.length !== IKM_BYTES) {
+    const seed = decodeHex(Redacted.value(seedHex));
+    if (seed === null || seed.length !== SEED_BYTES) {
       return null;
     }
-    const pair = yield* cryptoEffect(() => deriveEncryptionKeyPair({ ikm }));
+    const pair = yield* Effect.acquireUseRelease(
+      Effect.succeed(seed),
+      (bytes) => cryptoEffect(() => importEncryptionPrivateSeed({ seed: bytes })),
+      (bytes) => Effect.sync(() => zeroize(bytes)),
+    );
     const publicKey = yield* cryptoPromise("exportEncryptionPublicKey", () =>
       exportEncryptionPublicKey(pair.publicKey),
     ).pipe(Effect.orDie);
@@ -99,8 +103,8 @@ export function makeServerKeyFromEnv(
   return readWorkerSecret(raw, "SERVER_ENC_KEY_IKM").pipe(Effect.map(makeServerKey));
 }
 
-export function makeServerKey(ikmHex: Redacted.Redacted<string> | undefined): ServerKeyShape {
-  const derived = Effect.runSync(Effect.cached(derive(ikmHex)));
+export function makeServerKey(seedHex: Redacted.Redacted<string> | undefined): ServerKeyShape {
+  const derived = Effect.runSync(Effect.cached(derive(seedHex)));
   const shared = Effect.uninterruptible(derived);
   return {
     info: Effect.map(shared, (key) => key?.info ?? null),

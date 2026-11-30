@@ -415,6 +415,7 @@ describe("maruhi mcp — the read path runs narrowed (rulings M7 / M8 — indepe
           headHashHex: built.hashes[0],
           inviterUserId: owner.userId,
           inviterKeyFingerprintHex: owner.fingerprintHex,
+          inviterEncPubDigestHex: owner.encPubDigestHex,
           inviterSigPubHex: owner.sigPubHex,
           verifiedAtSeq: null,
         },

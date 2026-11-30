@@ -395,6 +395,7 @@ for (const [label, worker] of [
   expectSame(`${label}: compatibilityFlags`, worker.compatibilityFlags, [
     "no_nodejs_compat",
     "no_nodejs_compat_v2",
+    "webcrypto_modern_algorithms",
   ]);
 }
 

@@ -115,6 +115,7 @@ export interface KeyWrapRepoShape {
   readonly handoffCreate: (input: {
     readonly requestId: string;
     readonly userId: UserId;
+    readonly ephemeralPubHex: string;
     readonly ttlMs: number;
     readonly nowMs: number;
     readonly actor: D1AuditActor;
@@ -564,7 +565,7 @@ export function makeKeyWrapRepo(db: Db): KeyWrapRepoShape {
         }));
       }).pipe(Effect.orDie),
 
-    handoffCreate: ({ requestId, userId, ttlMs, nowMs, actor }) =>
+    handoffCreate: ({ requestId, userId, ephemeralPubHex, ttlMs, nowMs, actor }) =>
       tryD1(async () => {
         const results = await db.batch([
           db
@@ -572,6 +573,7 @@ export function makeKeyWrapRepo(db: Db): KeyWrapRepoShape {
             .values({
               id: requestId,
               userId,
+              ephemeralPubHex,
               createdAt: nowMs,
               expiresAt: nowMs + ttlMs,
               collectedAt: null,
@@ -600,6 +602,7 @@ export function makeKeyWrapRepo(db: Db): KeyWrapRepoShape {
         return {
           requestId: row.id,
           userId: row.userId,
+          ephemeralPubHex: row.ephemeralPubHex,
           createdAtMs: row.createdAt,
           expiresAtMs: row.expiresAt,
           collectedAtMs: row.collectedAt,

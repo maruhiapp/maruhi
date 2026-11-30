@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { runCli } from "../src/cli.ts";
 import {
+  type MasterKeyRecord,
   masterKeyEntryName,
   parseStoredMasterKey,
   serializeStoredMasterKey,
@@ -18,7 +19,12 @@ import {
 } from "../src/own-devices.ts";
 import { formatRecoveryCode, parseRecoveryCode } from "../src/reserve.package/recovery-code.ts";
 import { makeTestEnv, seedConfig, seedSession, type TestEnv } from "./support/env.ts";
-import { ledgerHandlerFor, storedMasterRecord, storedReserveRecord } from "./support/ledger.ts";
+import {
+  ledgerHandlerFor,
+  loadedRecord,
+  storedMasterRecord,
+  storedReserveRecord,
+} from "./support/ledger.ts";
 import { type MockHandler, MockServer, offSpec, onEndpoint } from "./support/server.ts";
 
 let servers: MockServer[] = [];
@@ -89,12 +95,16 @@ async function recordedReservesOf(
   );
 }
 
-function storedDeviceRecord(env: TestEnv, origin: string, userId: string): StoredMasterKey {
+async function storedDeviceRecord(
+  env: TestEnv,
+  origin: string,
+  userId: string,
+): Promise<MasterKeyRecord> {
   const record = parseStoredMasterKey(
     env.keychain.get(masterKeyEntryName(origin, testUserId(userId))) ?? "",
   );
   if (record === null) throw new Error("expected a device-key record in the keychain");
-  return record;
+  return loadedRecord(record);
 }
 
 function displayedCode(env: TestEnv): string {
@@ -146,7 +156,7 @@ async function unwrapWithDisplayedCode(
   env: TestEnv,
   body: PutBody | null,
   userId: string,
-): Promise<StoredMasterKey> {
+): Promise<MasterKeyRecord> {
   const secret = parseRecoveryCode(displayedCode(env));
   if (secret === null) throw new Error("expected a parsed recovery secret");
   const unwrapped = await unwrapMasterSecret({
@@ -160,15 +170,13 @@ async function unwrapWithDisplayedCode(
   if (!unwrapped.ok) throw new Error("expected the recovery blob to unwrap");
   const record = parseStoredMasterKey(new TextDecoder().decode(unwrapped.value));
   if (record === null) throw new Error("expected a parsed master-key record");
-  return record;
+  return loadedRecord(record);
 }
 
 describe("the reserve-key mark (CRYPTO_SPEC §8 — DK K16)", () => {
   const base = {
     suite: "maruhi/v2",
-    encPubHex: "aa".repeat(32),
     encSkHex: "bb".repeat(32),
-    sigPubHex: "cc".repeat(32),
     sigSkSeedHex: "dd".repeat(32),
   };
 
@@ -224,9 +232,9 @@ describe("maruhi key generate recovery issuance", () => {
     expect(body?.nonceHex).toMatch(/^[0-9a-f]{24}$/);
     const reserve = await unwrapWithDisplayedCode(env, body, "user-0001");
     expect(reserve.suite).toBe("maruhi/v2");
-    expect(reserve.encPubHex).toMatch(/^[0-9a-f]{64}$/);
+    expect(reserve.encPubHex).toMatch(/^[0-9a-f]{2432}$/);
     expect(reserve.kind).toBe("reserve");
-    const device = storedDeviceRecord(env, maruhi.origin, "user-0001");
+    const device = await storedDeviceRecord(env, maruhi.origin, "user-0001");
     expect(device.kind).toBeUndefined();
     expect(reserve.encPubHex).not.toBe(device.encPubHex);
     expect(serializeStoredMasterKey(reserve)).not.toBe(serializeStoredMasterKey(device));
@@ -352,7 +360,7 @@ describe("maruhi key recovery (issue / re-issue)", () => {
     expect(reserve.encPubHex).not.toBe(user.encPubHex);
     const reserves = await recordedReservesOf(env, maruhi.origin, user.userId);
     expect(reserves.map((entry) => entry.encPubHex)).toEqual([reserve.encPubHex]);
-    expect(storedDeviceRecord(env, maruhi.origin, user.userId).encPubHex).toBe(user.encPubHex);
+    expect((await storedDeviceRecord(env, maruhi.origin, user.userId)).encPubHex).toBe(user.encPubHex);
   });
 
   it("when already registered (reserve key), opens the ledger first and re-issues with explicit notice that it is a replacement", async () => {
@@ -389,7 +397,7 @@ describe("maruhi key recovery (issue / re-issue)", () => {
     );
     const reserves = await recordedReservesOf(env, maruhi.origin, user.userId);
     expect(reserves.map((entry) => entry.keyFingerprintHex)).toEqual([reserveUser.fingerprintHex]);
-    expect(storedDeviceRecord(env, maruhi.origin, user.userId).encPubHex).toBe(user.encPubHex);
+    expect((await storedDeviceRecord(env, maruhi.origin, user.userId)).encPubHex).toBe(user.encPubHex);
     expect([...env.keychain.values()].join("\n")).not.toContain(reserveUser.encSkHex);
   });
 
@@ -575,9 +583,9 @@ describe("maruhi key recover (restore)", () => {
     env.setPromptResponses([code.toLowerCase()]);
     expect(await runCli(["key", "recover"], env.layer)).toBe(0);
     expect(env.prompts).toEqual(["Enter your recovery code: "]);
-    const device = storedDeviceRecord(env, maruhi.origin, user.userId);
+    const device = await storedDeviceRecord(env, maruhi.origin, user.userId);
     expect(device.encPubHex).not.toBe(reserveUser.encPubHex);
-    expect(device.encPubHex).toMatch(/^[0-9a-f]{64}$/);
+    expect(device.encPubHex).toMatch(/^[0-9a-f]{2432}$/);
     expect(serializeStoredMasterKey(device)).not.toBe(
       serializeStoredMasterKey(storedReserveRecord(reserveUser)),
     );
@@ -615,7 +623,7 @@ describe("maruhi key recover (restore)", () => {
     expect(env.errors.join("\n")).toContain(
       `Note: recorded ${user.fingerprintHex} on this machine as your reserve key`,
     );
-    expect(storedDeviceRecord(env, maruhi.origin, user.userId).encPubHex).not.toBe(user.encPubHex);
+    expect((await storedDeviceRecord(env, maruhi.origin, user.userId)).encPubHex).not.toBe(user.encPubHex);
   });
 
   it("does not dead-end an unknown-suite blob; guides toward updating and re-registering", async () => {
@@ -656,9 +664,7 @@ describe("maruhi key recover (restore)", () => {
       {
         blob: JSON.stringify({
           suite: "maruhi/v2",
-          encPubHex: "",
           encSkHex: "",
-          sigPubHex: "",
           sigSkSeedHex: "",
         }),
         expected: "seal a new reserve key by running `maruhi key recovery --replace`",
@@ -672,9 +678,7 @@ describe("maruhi key recover (restore)", () => {
       {
         blob: JSON.stringify({
           suite: "maruhi/v2",
-          encPubHex: "aa".repeat(32),
           encSkHex: "not-hex+/=",
-          sigPubHex: "bb".repeat(32),
           sigSkSeedHex: "cc".repeat(32),
         }),
         expected: "do not discard",

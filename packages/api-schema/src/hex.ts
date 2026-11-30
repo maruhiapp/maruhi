@@ -1,3 +1,4 @@
+import { ENC_PUBLIC_KEY_BYTES, HPKE_ENC_BYTES } from "@maruhi/crypto";
 import { Schema } from "effect";
 
 export function hexPattern(bytes: number): RegExp {
@@ -16,9 +17,9 @@ export const Sha256Hex = hexString(32);
 
 export const PublicKeyHex = hexString(32);
 
-export const EncPubHex = hexString(32);
+export const EncPubHex = hexString(ENC_PUBLIC_KEY_BYTES);
 
-export const HpkeEncHex = hexString(32);
+export const HpkeEncHex = hexString(HPKE_ENC_BYTES);
 
 export const KeyFingerprintHex = hexString(16);
 

@@ -33,8 +33,8 @@ describe("MirrorPageSchema sourceMutationSeq", () => {
 
 const wrap = {
   recipientUserId: "user-member-0002",
-  recipientEncPubHex: "cd".repeat(32),
-  encHex: "cd".repeat(32),
+  recipientEncPubHex: "cd".repeat(1216),
+  encHex: "cd".repeat(1120),
   ciphertextHex: "ab".repeat(17),
 };
 

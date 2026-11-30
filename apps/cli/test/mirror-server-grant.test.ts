@@ -9,7 +9,7 @@ import { onEndpoint } from "./support/server.ts";
 
 describe("maruhi server grant --key-from (PF2)", () => {
   it("reads the server key from the named deployment and appends the grant on the server", async () => {
-    const keyPub = Uint8Array.from({ length: 32 }, () => 0x6b);
+    const keyPub = Uint8Array.from({ length: 1216 }, () => 0x6b);
     const fp = await computeServerKeyFingerprint(keyPub);
     if (!fp.ok) throw new Error("fingerprint failed");
     const mirrorFp = encodeHex(fp.value);
@@ -23,7 +23,7 @@ describe("maruhi server grant --key-from (PF2)", () => {
           githubClientId: "dummy",
           signupPolicy: "open",
           serverKeyFingerprintHex: "00".repeat(16),
-          serverEncPubHex: "11".repeat(32),
+          serverEncPubHex: "11".repeat(1216),
         },
       })),
       onEndpoint("membership.get", { projectId: built.projectId }, () => ({

@@ -45,9 +45,7 @@ async function start(handlers: readonly MockHandler[]): Promise<MockServer> {
 function masterRecordJson(overrides: Record<string, string>): string {
   return JSON.stringify({
     suite: "maruhi/v2",
-    encPubHex: "aa".repeat(32),
     encSkHex: "bb".repeat(32),
-    sigPubHex: "cc".repeat(32),
     sigSkSeedHex: "dd".repeat(32),
     ...overrides,
   });
@@ -69,7 +67,7 @@ describe("the keychain round trip is not broken by redacted serialization", () =
     expect(serialized).not.toContain("<redacted");
   });
 
-  it("a master key record redacts only the secret side; the public side stays raw", () => {
+  it("a master key record holds only the two seeds, and both are redacted", () => {
     const record = parseStoredMasterKey(masterRecordJson({}));
     if (record === null) throw new Error("expected a parsed master-key record");
     const json = JSON.stringify(record);
@@ -77,8 +75,7 @@ describe("the keychain round trip is not broken by redacted serialization", () =
     expect(json).not.toContain("dd".repeat(32));
     expect(`${record.encSkHex}`).toBe("<redacted:master-enc-sk>");
     expect(`${record.sigSkSeedHex}`).toBe("<redacted:master-sig-seed>");
-    expect(json).toContain("aa".repeat(32));
-    expect(json).toContain("cc".repeat(32));
+    expect(Object.keys(record).toSorted()).toEqual(["encSkHex", "sigSkSeedHex", "suite"]);
   });
 
   it("serializeStoredMasterKey writes the raw value (the key is not lost to a redacted save)", () => {
@@ -347,9 +344,7 @@ describe("the keychain round trip is not broken by redacted serialization", () =
       entryName,
       JSON.stringify({
         suite: "maruhi/v2",
-        encPubHex: "zz",
         encSkHex: "",
-        sigPubHex: "zz",
         sigSkSeedHex: "",
       }),
     );

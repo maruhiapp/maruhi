@@ -265,6 +265,7 @@ export const keyHandoffRequests = sqliteTable(
       .$type<UserId>()
       .notNull()
       .references(() => users.id),
+    ephemeralPubHex: text("ephemeral_pub_hex").notNull(),
     createdAt: integer("created_at").notNull(),
     expiresAt: integer("expires_at").notNull(),
     collectedAt: integer("collected_at"),

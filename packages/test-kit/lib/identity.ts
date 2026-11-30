@@ -1,14 +1,15 @@
 import type { EncryptionKeyPair, KeyFingerprintHex, SigningKeyPair, UserId } from "@maruhi/crypto";
 import {
+  computeEncPublicKeyDigest,
   computeUserKeyFingerprint,
   encodeHex,
-  exportEncryptionPrivateKey,
+  exportEncryptionPrivateSeed,
   exportEncryptionPublicKey,
   exportSigningPrivateSeed,
   exportSigningPublicKey,
   generateEncryptionKeyPair,
   generateSigningKeyPair,
-  importEncryptionKeyPair,
+  importEncryptionPrivateSeed,
   importSigningKeyPair,
 } from "@maruhi/crypto";
 import {
@@ -22,6 +23,7 @@ import {
 export interface TestIdentity {
   readonly userId: UserId;
   readonly encPubHex: string;
+  readonly encPubDigestHex: string;
   readonly encSkHex: string;
   readonly sigPubHex: string;
   readonly sigSkSeedHex: string;
@@ -38,12 +40,14 @@ export async function generateIdentity(userId: string): Promise<GeneratedIdentit
   const sigKeyPair = await generateSigningKeyPair({ extractable: true });
   const encPub = await exportEncryptionPublicKey(encKeyPair.publicKey);
   const sigPub = await exportSigningPublicKey(sigKeyPair.publicKey);
-  const encSk = unwrapResult(await exportEncryptionPrivateKey(encKeyPair.privateKey), "exportEnc");
+  const encSk = unwrapResult(await exportEncryptionPrivateSeed(encKeyPair.privateKey), "exportEnc");
   const sigSeed = unwrapResult(await exportSigningPrivateSeed(sigKeyPair.privateKey), "exportSig");
   const fingerprint = unwrapResult(await computeUserKeyFingerprint(encPub, sigPub), "fingerprint");
+  const encDigest = unwrapResult(await computeEncPublicKeyDigest(encPub), "encDigest");
   return {
     userId: testUserId(userId),
     encPubHex: encodeHex(encPub),
+    encPubDigestHex: encodeHex(encDigest),
     encSkHex: encodeHex(encSk),
     sigPubHex: encodeHex(sigPub),
     sigSkSeedHex: encodeHex(sigSeed),
@@ -61,6 +65,7 @@ export function vectorIdentity(vectorKeyName: string, userId = vectorKeyName): T
   return {
     userId: testUserId(userId),
     encPubHex: keys.enc_pub_hex,
+    encPubDigestHex: keys.enc_pub_digest_hex,
     encSkHex: keys.enc_sk_seed_hex,
     sigPubHex: keys.sig_pub_hex,
     sigSkSeedHex: keys.sig_sk_seed_hex,
@@ -94,11 +99,12 @@ export async function signingKeyOf(identity: SigningIdentity): Promise<CryptoKey
 export async function encryptionKeyPairOf(
   identity: Pick<TestIdentity, "encPubHex" | "encSkHex">,
 ): Promise<EncryptionKeyPair> {
-  return unwrapResult(
-    await importEncryptionKeyPair({
-      publicKey: hexBytes(identity.encPubHex),
-      privateKey: hexBytes(identity.encSkHex),
-    }),
-    "importEncryptionKeyPair",
+  const pair = unwrapResult(
+    await importEncryptionPrivateSeed({ seed: hexBytes(identity.encSkHex) }),
+    "importEncryptionPrivateSeed",
   );
+  if (encodeHex(await exportEncryptionPublicKey(pair.publicKey)) !== identity.encPubHex) {
+    throw new Error("the encryption seed does not yield the identity's public key");
+  }
+  return pair;
 }

@@ -450,9 +450,7 @@ export function seedSession(env: TestEnv, origin: string, user: GeneratedIdentit
   };
   const master: StoredMasterKey = {
     suite: "maruhi/v2",
-    encPubHex: user.encPubHex,
     encSkHex: Redacted.make(user.encSkHex),
-    sigPubHex: user.sigPubHex,
     sigSkSeedHex: Redacted.make(user.sigSkSeedHex),
   };
   env.keychain.set(tokenEntryName(origin), serializeStoredToken(token));

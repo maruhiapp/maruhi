@@ -54,8 +54,8 @@ let member: GeneratedIdentity;
 let dek1: Uint8Array;
 let dek2: Uint8Array;
 
-const SERVER_ENC_PUB_A = "5a".repeat(32);
-const SERVER_ENC_PUB_B = "5b".repeat(32);
+const SERVER_ENC_PUB_A = "5a".repeat(1216);
+const SERVER_ENC_PUB_B = "5b".repeat(1216);
 let serverFpA: string;
 let serverFpB: string;
 

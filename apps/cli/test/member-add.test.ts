@@ -840,7 +840,7 @@ describe("maruhi member add", () => {
         "issue signature that does not verify",
       ],
       [
-        invitationRow(built.projectId, { ...acceptance, inviteeEncPubHex: "aa".repeat(32) }),
+        invitationRow(built.projectId, { ...acceptance, inviteeEncPubHex: "aa".repeat(1216) }),
         "the link signature failed verification",
       ],
       [

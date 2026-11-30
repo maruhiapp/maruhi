@@ -151,7 +151,6 @@ function deletionTamperVariants(): readonly TamperVariant[] {
   ];
 }
 
-// The fresh device's X-Wing key, as the reserve-key registration append carries it.
 const FRESH_DEVICE_ENC_PUB_HEX = (() => {
   const append = vectorValidAppends.find((a) => a.name === "member-registers-reserve-key");
   const encPubHex = (append?.entry.payload as { readonly enc_pub_hex?: string } | undefined)

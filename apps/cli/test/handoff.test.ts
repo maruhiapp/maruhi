@@ -33,6 +33,7 @@ import {
   type StoredMasterKey,
   tokenEntryName,
 } from "../src/keychain.ts";
+import { loadedRecord } from "./support/ledger.ts";
 import { appendableProjectHandlers, projectListHandlerOf } from "./support/chain-handler.ts";
 import { makeTestEnv, seedConfig, seedSession, type TestEnv } from "./support/env.ts";
 import { type MockHandler, MockServer, onEndpoint } from "./support/server.ts";
@@ -65,9 +66,7 @@ const hex = (value: string): Uint8Array => {
 function recordOf(user: GeneratedIdentity): StoredMasterKey {
   return {
     suite: "maruhi/v2",
-    encPubHex: user.encPubHex,
     encSkHex: Redacted.make(user.encSkHex),
-    sigPubHex: user.sigPubHex,
     sigSkSeedHex: Redacted.make(user.sigSkSeedHex),
     ...(user === reserve ? { kind: "reserve" as const } : {}),
   };
@@ -106,15 +105,21 @@ function displayedCode(env: TestEnv): string {
   return line.trim();
 }
 
+let createdEphemeralPubHex: string | null = null;
+
 async function decodeDisplayed(env: TestEnv): Promise<{
   readonly publicKey: Uint8Array;
   readonly requestId: string;
 }> {
   const decoded = await decodeHandoffCode(displayedCode(env));
   if (!decoded.ok) throw new Error("code did not decode");
-  const requestId = await computeHandoffRequestId(decoded.value);
-  if (!requestId.ok) throw new Error("request id");
-  return { publicKey: decoded.value, requestId: requestId.value };
+  if (createdEphemeralPubHex === null) throw new Error("no handoff request was created");
+  const publicKey = hex(createdEphemeralPubHex);
+  const recomputed = await computeHandoffRequestId(publicKey);
+  if (!recomputed.ok || recomputed.value !== decoded.value) {
+    throw new Error("the displayed code does not name the registered E.pub");
+  }
+  return { publicKey, requestId: decoded.value };
 }
 
 interface ApprovalWire {
@@ -203,9 +208,16 @@ function aliceAnyGroup(): GuardianGroups[number] {
   };
 }
 
-function createHandler(record: (body: { requestId: string }) => void): MockHandler {
+interface CreateBody {
+  readonly requestId: string;
+  readonly ephemeralPubHex: string;
+}
+
+function createHandler(record: (body: CreateBody) => void): MockHandler {
   return onEndpoint("keyWraps.handoffCreate", (request) => {
-    record(request.body as { requestId: string });
+    const body = request.body as CreateBody;
+    createdEphemeralPubHex = body.ephemeralPubHex;
+    record(body);
     return { status: 200, json: { expiresAtMs: FAR_FUTURE_MS } };
   });
 }
@@ -246,7 +258,7 @@ describe("maruhi key recover --handoff (the requester)", () => {
       { actor: ward, operation: genesisOp(ward) },
       { actor: ward, operation: addDeviceOp(reserve, "owner") },
     ]);
-    let createBody: { requestId: string } | null = null;
+    let createBody: CreateBody | null = null;
     const { env, server } = await start([
       createHandler((body) => {
         createBody = body;
@@ -262,18 +274,19 @@ describe("maruhi key recover --handoff (the requester)", () => {
     env.setPromptResponses(["yes"]);
     expect(await runCli(["key", "recover", "--handoff"], env.layer)).toBe(0);
     const { publicKey, requestId } = await decodeDisplayed(env);
-    expect((createBody as { requestId: string } | null)?.requestId).toBe(requestId);
-    expect(JSON.stringify(server.requests.map((r) => r.body))).not.toContain(encodeHex(publicKey));
+    expect((createBody as CreateBody | null)?.requestId).toBe(requestId);
+    expect((createBody as CreateBody | null)?.ephemeralPubHex).toBe(encodeHex(publicKey));
     const stored = env.keychain.get(masterKeyEntryName(server.origin, ward.userId));
     expect(stored).toBeDefined();
     expect(stored).not.toContain(reserve.encSkHex);
     expect(stored).not.toContain(reserve.encPubHex);
     expect(stored).not.toContain(ward.encSkHex);
-    const restored = parseStoredMasterKey(stored ?? "");
-    if (restored === null) throw new Error("expected a device-key record in the keychain");
+    const parsed = parseStoredMasterKey(stored ?? "");
+    if (parsed === null) throw new Error("expected a device-key record in the keychain");
+    const restored = await loadedRecord(parsed);
     expect(restored.encPubHex).not.toBe(reserve.encPubHex);
     const errors = env.errors.join("\n");
-    expect(errors).toContain("Handoff code (this is a public key, not a secret)");
+    expect(errors).toContain("Handoff code (a digest of a public key, not a secret)");
     expect(errors).toContain(`Registered guardian groups: ${GROUP_ID} (any, 1 guardians)`);
     expect(errors).toContain(
       "the reserve key was discarded from memory; it stays sealed in the recovery ledger only. This device now signs with its own key",
@@ -388,15 +401,22 @@ describe("maruhi key recover --handoff (the requester)", () => {
 
 async function makeRequester(): Promise<{
   readonly keyPair: EncryptionKeyPair;
+  readonly ephemeralPubHex: string;
   readonly code: string;
   readonly requestId: string;
 }> {
   const keyPair = await generateEncryptionKeyPair();
   const publicKey = await exportEncryptionPublicKey(keyPair.publicKey);
-  const code = await encodeHandoffCode(publicKey);
   const requestId = await computeHandoffRequestId(publicKey);
-  if (!code.ok || !requestId.ok) throw new Error("code");
-  return { keyPair, code: code.value, requestId: requestId.value };
+  if (!requestId.ok) throw new Error("request id");
+  const code = await encodeHandoffCode(requestId.value);
+  if (!code.ok) throw new Error("code");
+  return {
+    keyPair,
+    ephemeralPubHex: encodeHex(publicKey),
+    code: code.value,
+    requestId: requestId.value,
+  };
 }
 
 interface ApproveBody {
@@ -410,11 +430,13 @@ interface ApproveBody {
 function lookupOf(
   wardUser: GeneratedIdentity,
   wardLogin: string | null,
+  ephemeralPubHex: string,
 ): ApiSuccess<"keyWraps.handoffLookup"> {
   return {
     wardUserId: wardUser.userId,
     wardLogin,
     expiresAtMs: FAR_FUTURE_MS,
+    ephemeralPubHex,
     roles: [{ groupId: GROUP_ID, mode: "any", shareIndex: 1 }],
   };
 }
@@ -479,7 +501,7 @@ describe("maruhi guardian approve <code> (the approver)", () => {
     const other = await sealedShareFor(ward, kek);
     let approved: ApproveBody | null = null;
     const { env, server } = await start([
-      lookupHandler(requester.requestId, lookupOf(ward, null)),
+      lookupHandler(requester.requestId, lookupOf(ward, null, requester.ephemeralPubHex)),
       myShareHandler([
         {
           guardianKeyFingerprintHex: "00".repeat(16),
@@ -535,7 +557,7 @@ describe("maruhi guardian approve <code> (the approver)", () => {
     const requester = await makeRequester();
     const kek = generateMasterWrapKek();
     const { env, server } = await start([
-      lookupHandler(requester.requestId, lookupOf(ward, null)),
+      lookupHandler(requester.requestId, lookupOf(ward, null, requester.ephemeralPubHex)),
       myShareHandler([
         {
           guardianKeyFingerprintHex: "00".repeat(16),
@@ -554,10 +576,35 @@ describe("maruhi guardian approve <code> (the approver)", () => {
     expect(server.requests.filter((r) => r.method === "POST")).toHaveLength(0);
   });
 
+  it("guardian: refuses a served E.pub that does not hash to the carried code (CRYPTO_SPEC §8.4) and seals nothing", async () => {
+    const requester = await makeRequester();
+    const attacker = await makeRequester();
+    const kek = generateMasterWrapKek();
+    const { env, server } = await start([
+      lookupHandler(requester.requestId, lookupOf(ward, null, attacker.ephemeralPubHex)),
+      myShareHandler([
+        {
+          guardianKeyFingerprintHex: alice.fingerprintHex,
+          guardianEncPubHex: alice.encPubHex,
+          ...(await sealedShareFor(alice, kek)),
+        },
+      ]),
+      approveHandler(requester.requestId, () => {}),
+    ]);
+    seedSession(env, server.origin, alice);
+    env.setPromptResponses(["yes"]);
+    expect(await runCli(["guardian", "approve", requester.code], env.layer)).not.toBe(0);
+    expect(env.errors.join("\n")).toContain(
+      "The server returned a handoff key that does not match the code you were given (CRYPTO_SPEC §8.4). Nothing was sealed",
+    );
+    expect(env.prompts).toEqual([]);
+    expect(server.requests.filter((r) => r.method === "POST")).toHaveLength(0);
+  });
+
   it("you cannot approve your own request (device migration does not go through the handoff)", async () => {
     const requester = await makeRequester();
     const { env, server } = await start([
-      lookupHandler(requester.requestId, lookupOf(ward, null)),
+      lookupHandler(requester.requestId, lookupOf(ward, null, requester.ephemeralPubHex)),
       approveHandler(requester.requestId, () => {}),
     ]);
     seedSession(env, server.origin, ward);
@@ -573,7 +620,7 @@ describe("maruhi guardian approve <code> (the approver)", () => {
   it("anything but yes sends nothing / an unknown request is guided / a malformed code is refused", async () => {
     const requester = await makeRequester();
     const { env, server } = await start([
-      lookupHandler(requester.requestId, lookupOf(ward, null)),
+      lookupHandler(requester.requestId, lookupOf(ward, null, requester.ephemeralPubHex)),
       approveHandler(requester.requestId, () => {}),
       onEndpoint("keyWraps.handoffLookup", () => ({
         status: 404,
@@ -617,7 +664,7 @@ describe("maruhi guardian approve <code> (the approver)", () => {
     const mine = await sealedShareFor(alice, kek);
     const tampered = `${mine.ciphertextHex.slice(0, -2)}${mine.ciphertextHex.endsWith("00") ? "01" : "00"}`;
     const { env, server } = await start([
-      lookupHandler(requester.requestId, lookupOf(ward, null)),
+      lookupHandler(requester.requestId, lookupOf(ward, null, requester.ephemeralPubHex)),
       myShareHandler([
         {
           guardianKeyFingerprintHex: alice.fingerprintHex,

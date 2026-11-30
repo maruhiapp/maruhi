@@ -160,6 +160,7 @@ export const HandoffLookupSchema = Schema.Struct({
   wardUserId: UserIdSchema,
   wardLogin: Schema.NullOr(Schema.String),
   expiresAtMs: Schema.Number,
+  ephemeralPubHex: EncPubHex,
   roles: Schema.Array(
     Schema.Struct({ groupId: LedgerIdSchema, mode: GuardianModeSchema, shareIndex: Schema.Int }),
   ),
@@ -258,9 +259,11 @@ export const keyWrapsGroup = HttpApiGroup.make("keyWraps")
   )
   .add(
     HttpApiEndpoint.post("handoffCreate", "/auth/handoff", {
-      payload: Schema.Struct({ requestId: HandoffRequestIdSchema }),
+      payload: strictPayload(
+        Schema.Struct({ requestId: HandoffRequestIdSchema, ephemeralPubHex: EncPubHex }),
+      ),
       success: HandoffCreateResultSchema,
-      error: [ForbiddenError, HandoffConflictError, KeyWrapRateLimitedError],
+      error: [ForbiddenError, HandoffConflictError, KeyWrapPolicyError, KeyWrapRateLimitedError],
     }).middleware(AuthMiddleware),
   )
   .add(

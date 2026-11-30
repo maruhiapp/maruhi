@@ -34,7 +34,7 @@ let member: GeneratedIdentity;
 let dek1: Uint8Array;
 let dek2: Uint8Array;
 
-const SERVER_ENC_PUB_HEX = "5a".repeat(32);
+const SERVER_ENC_PUB_HEX = "5a".repeat(1216);
 let serverFpHex: KeyFingerprintHex;
 let serverFpWords: readonly string[];
 
@@ -45,7 +45,7 @@ beforeAll(async () => {
   member = await generateIdentity("user-member-2222");
   dek1 = crypto.getRandomValues(new Uint8Array(32));
   dek2 = crypto.getRandomValues(new Uint8Array(32));
-  const fp = await computeServerKeyFingerprint(Uint8Array.from({ length: 32 }, () => 0x5a));
+  const fp = await computeServerKeyFingerprint(Uint8Array.from({ length: 1216 }, () => 0x5a));
   if (!fp.ok) throw new Error("server fingerprint failed");
   serverFpHex = testKeyFingerprintHex(encodeHex(fp.value));
   const words = await fingerprintToWords(fp.value);
@@ -318,7 +318,7 @@ describe("maruhi server grant", () => {
         githubClientId: "dummy-client-id",
         signupPolicy: "open",
         serverKeyFingerprintHex: serverFpHex,
-        serverEncPubHex: "5b".repeat(32),
+        serverEncPubHex: "5b".repeat(1216),
       },
     });
     const env = await startGrantEnv(state, built.projectId, owner);

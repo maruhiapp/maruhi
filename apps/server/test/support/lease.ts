@@ -1,9 +1,9 @@
 import {
   computeServerKeyFingerprint,
   decodeHex,
-  deriveEncryptionKeyPair,
   encodeHex,
   exportEncryptionPublicKey,
+  importEncryptionPrivateSeed,
   type KeyFingerprintHex,
 } from "@maruhi/crypto";
 import { testKeyFingerprintHex } from "@maruhi/crypto/test-support";
@@ -26,13 +26,13 @@ export async function deploymentKey(): Promise<DeploymentKey> {
   if (cachedKey !== undefined) {
     return cachedKey;
   }
-  const ikm = decodeHex(env.SERVER_ENC_KEY_IKM ?? "");
-  if (ikm === null || ikm.length === 0) {
+  const seed = decodeHex(env.SERVER_ENC_KEY_IKM ?? "");
+  if (seed === null || seed.length === 0) {
     throw new Error("SERVER_ENC_KEY_IKM binding is not set to hex");
   }
-  const pair = await deriveEncryptionKeyPair({ ikm });
+  const pair = await importEncryptionPrivateSeed({ seed });
   if (!pair.ok) {
-    throw new Error("deployment key derivation failed");
+    throw new Error("deployment key import failed");
   }
   const publicKey = await exportEncryptionPublicKey(pair.value.publicKey);
   const fingerprint = await computeServerKeyFingerprint(publicKey);

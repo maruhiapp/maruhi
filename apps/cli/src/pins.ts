@@ -23,6 +23,7 @@ export interface InviteAnchor {
   readonly headHashHex: string;
   readonly inviterUserId: UserId;
   readonly inviterKeyFingerprintHex: string;
+  readonly inviterEncPubDigestHex: string;
   readonly inviterSigPubHex: string;
   readonly verifiedAtSeq: number | null;
 }
@@ -75,6 +76,7 @@ const InviteAnchorSchema = Schema.Struct({
   headHashHex: Hex64,
   inviterUserId: UserIdSchema.check(Schema.isPattern(/^.{1,1024}$/s)),
   inviterKeyFingerprintHex: Hex32,
+  inviterEncPubDigestHex: Hex64,
   inviterSigPubHex: Hex64,
   verifiedAtSeq: Schema.NullOr(PositiveInt),
 });

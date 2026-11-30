@@ -1,6 +1,6 @@
 import {
   encodeHex,
-  importEncryptionKeyPair,
+  importEncryptionPrivateSeed,
   importEncryptionPublicKey,
   openProposedValue,
   sealProposedValue,
@@ -107,9 +107,8 @@ async function sealTo(input: {
 async function openAs(userId: string, proposalId: string, variableId: string, wrap: WireWrap) {
   const baseVersion = 1;
   const keys = vectorKeyOf(userId);
-  const pair = await importEncryptionKeyPair({
-    publicKey: hexBytes(keys.enc_pub_hex),
-    privateKey: hexBytes(keys.enc_sk_seed_hex),
+  const pair = await importEncryptionPrivateSeed({
+    seed: hexBytes(keys.enc_sk_seed_hex),
   });
   if (!pair.ok) {
     throw new Error("key pair import failed");

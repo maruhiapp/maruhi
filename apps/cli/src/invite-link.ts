@@ -28,7 +28,7 @@ export interface InviteLinkData {
   readonly headHashHex: string;
   readonly headSeq: number;
   readonly inviterUserId: UserId;
-  readonly inviterEncPubHex: string;
+  readonly inviterEncPubDigestHex: string;
   readonly inviterSigPubHex: string;
   readonly role: InviteRole;
   readonly scopeKind: ScopeKind;
@@ -43,14 +43,14 @@ export function buildInviteLink(input: {
 }): Redacted.Redacted<string> {
   const { link } = input;
   const params: (readonly [string, string])[] = [
-    ["v", "2"],
+    ["v", "3"],
     ["i", link.inviteId],
     ["k", Redacted.value(link.linkSeedHex)],
     ["p", link.projectId],
     ["h", link.headHashHex],
     ["s", String(link.headSeq)],
     ["iu", link.inviterUserId],
-    ["ie", link.inviterEncPubHex],
+    ["ie", link.inviterEncPubDigestHex],
     ["is", link.inviterSigPubHex],
     ["r", link.role],
     ["sk", link.scopeKind],
@@ -168,7 +168,7 @@ function parseLinkData(params: URLSearchParams): InviteLinkData | null {
     headHashHex: strings.h,
     headSeq,
     inviterUserId: decodeUserId(strings.iu),
-    inviterEncPubHex: strings.ie,
+    inviterEncPubDigestHex: strings.ie,
     inviterSigPubHex: strings.is,
     role,
     scopeKind: scope.scopeKind,
@@ -194,7 +194,7 @@ export function parseInviteAcceptInput(raw: Redacted.Redacted<string>):
   if (version === null) {
     return { kind: "rejected", reason: "missing-or-invalid-fragment-params" };
   }
-  if (version !== "2") {
+  if (version !== "3") {
     return { kind: "rejected", reason: "unsupported-version" };
   }
   const link = parseLinkData(params);

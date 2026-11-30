@@ -1,5 +1,11 @@
 import type { KeyFingerprintHex, UserId } from "@maruhi/crypto";
-import { computeServerKeyFingerprint, computeUserKeyFingerprint, encodeHex } from "@maruhi/crypto";
+import {
+  computeEncPublicKeyDigest,
+  computeServerKeyFingerprint,
+  computeUserKeyFingerprint,
+  computeUserKeyFingerprintFromEncDigest,
+  encodeHex,
+} from "@maruhi/crypto";
 import { Effect, Schema } from "effect";
 
 import { cryptoEffect, type WrappedCryptoError } from "./crypto-errors.ts";
@@ -48,6 +54,19 @@ export function userKeyFingerprintHex(
   return cryptoEffect(() => computeUserKeyFingerprint(encPublicKey, sigPublicKey)).pipe(
     Effect.map(computedFingerprintHex),
   );
+}
+
+export function userKeyFingerprintHexFromEncDigest(
+  encPublicKeyDigest: Uint8Array,
+  sigPublicKey: Uint8Array,
+): Effect.Effect<KeyFingerprintHex, WrappedCryptoError> {
+  return cryptoEffect(() =>
+    computeUserKeyFingerprintFromEncDigest(encPublicKeyDigest, sigPublicKey),
+  ).pipe(Effect.map(computedFingerprintHex));
+}
+
+export function encPubDigestHex(encPublicKey: Uint8Array): Effect.Effect<string, WrappedCryptoError> {
+  return cryptoEffect(() => computeEncPublicKeyDigest(encPublicKey)).pipe(Effect.map(encodeHex));
 }
 
 export function serverKeyFingerprintHex(

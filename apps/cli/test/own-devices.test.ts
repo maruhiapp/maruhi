@@ -13,7 +13,7 @@ const USER_A = "user-alice-1111";
 
 const ENTRY: OwnDeviceEntry = {
   keyFingerprintHex: "aa".repeat(16),
-  encPubHex: "bb".repeat(32),
+  encPubHex: "bb".repeat(1216),
   sigPubHex: "cc".repeat(32),
   roleCap: "member",
   scope: { kind: "all" },

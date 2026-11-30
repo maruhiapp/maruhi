@@ -329,7 +329,7 @@ async function leaseResponseFor(
         ? [1, 2].map((epoch) => ({
             suite: "maruhi/v2",
             epoch,
-            encHex: "ab".repeat(32),
+            encHex: "ab".repeat(1120),
             ciphertextHex: "cd".repeat(48),
           }))
         : [
@@ -425,7 +425,7 @@ describe("maruhi ci run (happy path)", () => {
     expect(server.requests.map((request) => request.path)).toEqual(["/oidc/token", leasePath()]);
     expect(oidc.audiences).toEqual([server.origin]);
     const sent = leaseBody(server.requests[1] as MockRequest);
-    expect(sent.ephemeralPubHex).toMatch(/^[0-9a-f]{64}$/);
+    expect(sent.ephemeralPubHex).toMatch(/^[0-9a-f]{2432}$/);
 
     expect(env.keychain.size).toBe(0);
     expect(env.logs).toEqual([]);

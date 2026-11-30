@@ -5,6 +5,7 @@ import type {
   InviteLinkKeyPair,
 } from "@maruhi/crypto";
 import {
+  computeEncPublicKeyDigest,
   computeUserKeyFingerprint,
   deriveInviteLinkKeyPair,
   encodeHex,
@@ -40,9 +41,15 @@ export async function signingKeyPairOf(userId: string) {
   if (vector === null) {
     const enc = await generateEncryptionKeyPair();
     const sig = await generateSigningKeyPair();
+    const encPub = await exportEncryptionPublicKey(enc.publicKey);
+    const digest = await computeEncPublicKeyDigest(encPub);
+    if (!digest.ok) {
+      throw new Error("enc digest failed");
+    }
     return {
       pair: sig,
-      encPubHex: encodeHex(await exportEncryptionPublicKey(enc.publicKey)),
+      encPubHex: encodeHex(encPub),
+      encPubDigestHex: encodeHex(digest.value),
       sigPubHex: encodeHex(await exportSigningPublicKey(sig.publicKey)),
     };
   }
@@ -53,7 +60,12 @@ export async function signingKeyPairOf(userId: string) {
   if (!pair.ok) {
     throw new Error("signing key import failed");
   }
-  return { pair: pair.value, encPubHex: vector.enc_pub_hex, sigPubHex: vector.sig_pub_hex };
+  return {
+    pair: pair.value,
+    encPubHex: vector.enc_pub_hex,
+    encPubDigestHex: vector.enc_pub_digest_hex,
+    sigPubHex: vector.sig_pub_hex,
+  };
 }
 
 export async function makeInviteeKeys() {
@@ -112,7 +124,7 @@ export async function makeIssuePayload(
     headSeq: fixture.head.seq,
     role,
     inviterUserId: testUserId(actorUserId),
-    inviterEncPubHex: inviter.encPubHex,
+    inviterEncPubDigestHex: inviter.encPubDigestHex,
     inviterSigPubHex: inviter.sigPubHex,
     scopeKind: "all",
     scopeEnvironmentIds: [],

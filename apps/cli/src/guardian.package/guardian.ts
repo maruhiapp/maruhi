@@ -8,7 +8,6 @@ import {
 import {
   type ChainDevice,
   type ChainMember,
-  computeHandoffRequestId,
   decodeHandoffCode,
   decodeHex,
   encodeHex,
@@ -19,6 +18,7 @@ import {
   sealGuardianShare,
   splitGuardianKek,
   wrapMasterBlob,
+  verifyHandoffEphemeralKey,
 } from "@maruhi/crypto";
 import { Effect, Stdio } from "effect";
 import type { HttpClient } from "effect/http";
@@ -29,7 +29,7 @@ import type { CliServices } from "../cli.ts";
 import { type CommonFlags, openMetadataProject, openSession } from "../context.ts";
 import { devicesOf } from "../device-key.ts";
 import { countNoun, displayText } from "../display.ts";
-import { cliError, type CliError, usageError } from "../errors.ts";
+import { cliError, type CliError, evidenceError, usageError } from "../errors.ts";
 import { toCliError } from "../failure.ts";
 import { confirmByLastWord, fingerprintWords, formatWordList } from "../fp-words.ts";
 import { CliIo, type CliIoShape } from "../io.ts";
@@ -533,12 +533,7 @@ const resolveApprovalTarget = Effect.fn("guardian.resolveApprovalTarget")(functi
       ),
     ),
   );
-  const requestId = yield* cryptoEffect(() => computeHandoffRequestId(decoded)).pipe(
-    Effect.mapError(() => cliError("The handoff code does not encode a usable key")),
-  );
-  const ephemeralPublicKey = yield* cryptoEffect(() => importEncryptionPublicKey(decoded)).pipe(
-    Effect.mapError(() => cliError("The handoff code does not encode a usable key")),
-  );
+  const requestId = decoded;
   const lookup = yield* client.keyWraps.handoffLookup({ params: { requestId } }).pipe(
     Effect.catchTag("HandoffNotFound", () =>
       Effect.fail(
@@ -548,6 +543,19 @@ const resolveApprovalTarget = Effect.fn("guardian.resolveApprovalTarget")(functi
       ),
     ),
     Effect.mapError(toCliError),
+  );
+  const servedKey = decodeHex(lookup.ephemeralPubHex) ?? new Uint8Array(0);
+  yield* cryptoEffect(() =>
+    verifyHandoffEphemeralKey({ requestIdHex: requestId, ephemeralPublicKey: servedKey }),
+  ).pipe(
+    Effect.mapError(() =>
+      evidenceError(
+        "The server returned a handoff key that does not match the code you were given (CRYPTO_SPEC §8.4). Nothing was sealed. The server, or someone who controls it, may be trying to redirect the reserve key — do not approve; tell the requester out of band",
+      ),
+    ),
+  );
+  const ephemeralPublicKey = yield* cryptoEffect(() => importEncryptionPublicKey(servedKey)).pipe(
+    Effect.mapError(() => cliError("The handoff key the server returned is not usable")),
   );
   return {
     requestId,

@@ -14,7 +14,7 @@ const genesisEntry = {
   prevHashHex: "0".repeat(64),
   op: "genesis",
   actor: { userId: "user-owner-0001", keyFingerprintHex: "ab".repeat(16) },
-  payload: { encPubHex: "cd".repeat(32), sigPubHex: "ef".repeat(32) },
+  payload: { encPubHex: "cd".repeat(1216), sigPubHex: "ef".repeat(32) },
   timestampMs: 1754006400000,
   signatureHex: "12".repeat(64),
 };

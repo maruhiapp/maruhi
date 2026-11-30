@@ -31,6 +31,7 @@ import {
 } from "../src/keychain.ts";
 import { formatRecoveryCode } from "../src/reserve.package/recovery-code.ts";
 import { buildChildEnvironment } from "../src/run.ts";
+import { loadedRecord } from "./support/ledger.ts";
 import { makeTestEnv, seedConfig } from "./support/env.ts";
 import { type MockHandler, MockServer, onEndpoint } from "./support/server.ts";
 
@@ -660,9 +661,7 @@ describeSocket("maruhi agent status", () => {
         masterKeyEntryName("https://maruhi.test", testUserId("user-0001")),
         JSON.stringify({
           suite: "maruhi/v2",
-          encPubHex: "zz",
           encSkHex: "zz",
-          sigPubHex: "zz",
           sigSkSeedHex: "zz",
         }),
       ),
@@ -712,9 +711,7 @@ describeSocket("maruhi agent status", () => {
 function storedMasterRecord(user: GeneratedIdentity): StoredMasterKey {
   return {
     suite: "maruhi/v2",
-    encPubHex: user.encPubHex,
     encSkHex: Redacted.make(user.encSkHex),
-    sigPubHex: user.sigPubHex,
     sigSkSeedHex: Redacted.make(user.sigSkSeedHex),
   };
 }
@@ -781,8 +778,9 @@ describeSocket("key recover lands in memory inside an agent session", () => {
     const stored = await Effect.runPromise(
       agent.get(masterKeyEntryName(maruhi.origin, user.userId)),
     );
-    const device = parseStoredMasterKey(stored ?? "");
-    if (device === null) throw new Error("expected the new device key in the agent");
+    const parsed = parseStoredMasterKey(stored ?? "");
+    if (parsed === null) throw new Error("expected the new device key in the agent");
+    const device = await loadedRecord(parsed);
     expect(device.encPubHex).not.toBe(user.encPubHex);
     expect(serializeStoredMasterKey(device)).not.toBe(
       serializeStoredMasterKey(storedMasterRecord(user)),

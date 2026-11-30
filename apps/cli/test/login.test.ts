@@ -658,9 +658,7 @@ describe("maruhi login", () => {
       masterKeyEntryName(maruhi.origin, testUserId("user-0001")),
       JSON.stringify({
         suite: "maruhi/v2",
-        encPubHex: "00".repeat(32),
         encSkHex: "00".repeat(32),
-        sigPubHex: "00".repeat(32),
         sigSkSeedHex: "00".repeat(32),
       }),
     );

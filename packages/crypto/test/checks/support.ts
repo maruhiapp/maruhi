@@ -25,8 +25,6 @@ export function fromHex(s: string): Uint8Array {
   return bytes;
 }
 
-// A vector key pair is its 32-byte X-Wing seed and the public key the generator computed from it.
-// The seed is imported as the only private form (§3), and the recomputed public key must match.
 export async function importVectorKeyPair(input: {
   readonly publicKey: Uint8Array;
   readonly privateKey: Uint8Array;

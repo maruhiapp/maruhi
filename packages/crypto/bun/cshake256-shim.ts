@@ -1,16 +1,7 @@
-// CRYPTO_SPEC §2 "The Bun shim" (2026-11-30 — temporary). Bun's WebCrypto has ML-KEM-768,
-// X25519 and SHA3-256 but neither MLKEM768-X25519 nor cSHAKE256, so `hpke`'s composed X-Wing
-// cannot expand a seed there. This entry adds only `cSHAKE256` to `crypto.subtle.digest`,
-// computed by the runtime's native SHAKE256: cSHAKE256 with an empty function name and an empty
-// customization string is SHAKE256 (FIPS 202 / SP 800-185). It is installed only when the
-// runtime does not already accept cSHAKE256, and is deleted once Bun ships cSHAKE256 or
-// MLKEM768-X25519. It lives outside packages/crypto/src, which imports nothing runtime-specific.
 import { createHash } from "node:crypto";
 
 const NAME = "cshake256";
 
-// FIPS 202 SHAKE256 known answers: the empty message at 256 bits, and "abc" at 768 bits (the
-// length X-Wing's seed expansion requests).
 const KNOWN_ANSWERS: readonly {
   readonly message: Uint8Array;
   readonly bits: number;
@@ -138,9 +129,6 @@ async function knownAnswersPass(): Promise<boolean> {
   return true;
 }
 
-// Install before the first cryptographic call. Returns "native" when the runtime already
-// accepts cSHAKE256 (nothing is replaced), "installed" otherwise. Throws when the installed
-// shim fails its known-answer check; the caller must then refuse to run.
 export async function installCshake256Shim(): Promise<Cshake256ShimState> {
   const original: Digest = crypto.subtle.digest;
   if (await nativeCshake256(original)) {

@@ -59,7 +59,7 @@ describe("invite's nested subcommands (ADR-0016 decision 6 — stage 2 ③)", ()
     const raw = await startEnv();
     const token = "maruhi_inv_Ab12Cd34Ef56Gh78Ij90Kl12Mn34Op56Qr78St9xY01";
     expect(await runCli(["invite", "accept", token], raw.env.layer)).toBe(2);
-    expect(raw.env.errors.join("\n")).toContain("Specify an invite link (…/invite#v=2&…)");
+    expect(raw.env.errors.join("\n")).toContain("Specify an invite link (…/invite#v=3&…)");
     expectNoLeak(raw.env, [token]);
     expect(raw.server.requests).toHaveLength(0);
 

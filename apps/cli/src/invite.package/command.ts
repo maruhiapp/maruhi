@@ -127,7 +127,7 @@ function acceptInputRejectionMessage(reason: InviteInputRejection): string {
   if (reason === "missing-or-invalid-fragment-params") {
     return "The invite link's fragment (after #) is incomplete or invalid. Check that the link was copied without truncation (a broken link cannot be accepted without its issuance statement)";
   }
-  return "Specify an invite link (…/invite#v=2&…). Quote the link so the shell does not interpret it";
+  return "Specify an invite link (…/invite#v=3&…). Quote the link so the shell does not interpret it";
 }
 
 function resolveAcceptLink(

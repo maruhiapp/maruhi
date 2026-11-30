@@ -12,7 +12,8 @@ import {
   MAX_PASSKEY_WRAPS_PER_USER,
 } from "@maruhi/api-schema";
 import type { KeyFingerprintHex } from "@maruhi/core";
-import { auditActorOf, RequestAuth, type UserId } from "@maruhi/core";
+import { auditActorOf, cryptoEffect, RequestAuth, type UserId } from "@maruhi/core";
+import { decodeHex, verifyHandoffEphemeralKey } from "@maruhi/crypto";
 import { Clock, Effect, Option, Schema } from "effect";
 import { HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
@@ -32,6 +33,19 @@ import type {
   KeyWrapWindowDecision,
   KeyWrapWindowKind,
 } from "../key-wrap-domain.ts";
+
+function ensureHandoffKeyMatches(
+  requestId: string,
+  ephemeralPubHex: string,
+): Effect.Effect<void, KeyWrapPolicyError> {
+  const ephemeralPublicKey = decodeHex(ephemeralPubHex);
+  const mismatch = new KeyWrapPolicyError({ reason: "request-id-mismatch" });
+  return ephemeralPublicKey === null
+    ? Effect.fail(mismatch)
+    : cryptoEffect(() =>
+        verifyHandoffEphemeralKey({ requestIdHex: requestId, ephemeralPublicKey }),
+      ).pipe(Effect.mapError(() => mismatch));
+}
 
 function rateLimited(
   window: Exclude<KeyWrapWindowKind, "device-request">,
@@ -508,6 +522,7 @@ export const keyWrapsLive = HttpApiBuilder.group(maruhiApi, "keyWraps", (handler
       Effect.fn("handlers-key-wraps.handoffCreate")(function* ({ payload }) {
         const principal = yield* (yield* RequestAuth).principal;
         yield* ensureKeyMaterialAccess(principal);
+        yield* ensureHandoffKeyMatches(payload.requestId, payload.ephemeralPubHex);
         const repo = yield* KeyWrapRepo;
         const nowMs = yield* Clock.currentTimeMillis;
         yield* repo.handoffSweep(nowMs);
@@ -523,6 +538,7 @@ export const keyWrapsLive = HttpApiBuilder.group(maruhiApi, "keyWraps", (handler
         const decision = yield* repo.handoffCreate({
           requestId: payload.requestId,
           userId: principal.userId,
+          ephemeralPubHex: payload.ephemeralPubHex,
           ttlMs: HANDOFF_REQUEST_TTL_MS,
           nowMs,
           actor: auditActorOf(principal),
@@ -550,6 +566,7 @@ export const keyWrapsLive = HttpApiBuilder.group(maruhiApi, "keyWraps", (handler
           wardUserId: request.userId,
           wardLogin,
           expiresAtMs: request.expiresAtMs,
+          ephemeralPubHex: request.ephemeralPubHex,
           roles,
         };
       }),

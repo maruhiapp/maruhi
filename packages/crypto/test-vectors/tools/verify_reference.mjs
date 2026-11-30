@@ -22,11 +22,8 @@ const chainKeyFor = (chain, userId, fingerprintHex) =>
 const fromHex = (h) => Uint8Array.from(h.match(/.{2}/g) ?? [], (b) => Number.parseInt(b, 16));
 const toHex = (u8) => [...u8].map((b) => b.toString(16).padStart(2, "0")).join("");
 const sha256Bytes = async (u8) => new Uint8Array(await crypto.subtle.digest("SHA-256", u8));
-// The maruhi/v2 suite through @panva/hpke-noble (§2's break-glass path): pure-JS X-Wing,
-// HKDF and AES-GCM, independent of the WebCrypto path packages/crypto takes.
 const xwingSuite = () =>
   new HPKE.CipherSuite(noble.KEM_MLKEM768_X25519, noble.KDF_HKDF_SHA256, noble.AEAD_AES_256_GCM);
-// CRYPTO_SPEC §3: first16(SHA-256(SHA-256(enc_pub) || sig_pub)).
 const userFingerprintHex = async (encPubHex, sigPubHex) => {
   const encDigest = await sha256Bytes(fromHex(encPubHex));
   const cat = new Uint8Array([...encDigest, ...fromHex(sigPubHex)]);
@@ -2293,8 +2290,6 @@ const holdsEncKeyOf = (person, grant) =>
     let failed = false;
     try {
       if (n.served_ephemeral_pub_hex !== undefined) {
-        // The approver's relay check (§8.4): D from the carried code must equal the digest
-        // recomputed from the E.pub the server served.
         const served = await sha256(
           lpEncode([doc.handoff.request_id_domain, n.served_ephemeral_pub_hex]),
         );
@@ -2354,9 +2349,6 @@ const holdsEncKeyOf = (person, grant) =>
 }
 
 {
-  // X-Wing known answers (draft-connolly-cfrg-xwing-kem-11 Appendix C) and the HPKE Base-mode
-  // vector for KEM 0x647a (draft-ietf-hpke-pq-05 Appendix A.5): hpke-noble on the Open side, and
-  // hpke-js (the Seal-direction generator) on the encapsulation side.
   const kat = JSON.parse(
     readFileSync(
       new URL("../hpke/xwing-draft-connolly-cfrg-xwing-kem-11.json", import.meta.url),

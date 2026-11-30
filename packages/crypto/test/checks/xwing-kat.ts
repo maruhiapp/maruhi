@@ -9,11 +9,6 @@ import hpkePqVectors from "../../test-vectors/hpke/hpke-pq-draft05-base-mlkem768
 import xwingVectors from "../../test-vectors/hpke/xwing-draft-connolly-cfrg-xwing-kem-11.json" with { type: "json" };
 import { type CheckResult, Checks, fromHex, toHex } from "./support.ts";
 
-// CRYPTO_SPEC §11 (1) and (2): the X-Wing known answers of draft-connolly-cfrg-xwing-kem-11 and
-// the KEM part of draft-ietf-hpke-pq-05's MLKEM768-X25519 vector, through the same `hpke` KEM
-// the product uses (native or composed, whichever this runtime selects). The Seal direction
-// needs fixed randomness, which `hpke` does not take; the reference verifier checks it with
-// hpke-js, and opens the full HPKE vector with hpke-noble.
 async function seedChecks(c: Checks, label: string, seedHex: string, pkHex: string) {
   const pair = await importEncryptionPrivateSeed({ seed: fromHex(seedHex) });
   c.push(

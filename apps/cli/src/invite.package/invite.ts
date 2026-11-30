@@ -1,5 +1,6 @@
 import {
   cryptoEffect,
+  encPubDigestHex,
   type UserId,
   type EnvironmentId,
   type ProjectId,
@@ -101,6 +102,14 @@ export const verifyIssuance = Effect.fn("invite.verifyIssuance")(function* (inpu
     return { ok: false, reason: "inviter-not-member" } as const;
   }
   for (const inviterDevice of devicesOf(inviter)) {
+    const inviterEncPub = decodeHex(inviterDevice.encPubHex);
+    const inviterEncPubDigest =
+      inviterEncPub === null
+        ? null
+        : yield* encPubDigestHex(inviterEncPub).pipe(Effect.orElseSucceed(() => null));
+    if (inviterEncPubDigest === null) {
+      continue;
+    }
     const verified = yield* signatureVerifies(
       "CryptoInviteIssueSignature",
       cryptoEffect(() =>
@@ -114,7 +123,7 @@ export const verifyIssuance = Effect.fn("invite.verifyIssuance")(function* (inpu
             headSeq: issuance.headSeq,
             role: input.row.role,
             inviterUserId: inviter.userId,
-            inviterEncPubHex: inviterDevice.encPubHex,
+            inviterEncPubDigestHex: inviterEncPubDigest,
             inviterSigPubHex: inviterDevice.sigPubHex,
             scopeKind: input.row.scopeKind,
             scopeEnvironmentIds: input.row.scopeEnvironmentIds,

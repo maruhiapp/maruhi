@@ -20,6 +20,7 @@ import {
 import { makeFileOwnDeviceStore, ownDevicesPathOf } from "../src/own-devices.ts";
 import type { PrfPagePost } from "../src/passkey.package/passkey-page.ts";
 import { formatRecoveryCode } from "../src/reserve.package/recovery-code.ts";
+import { loadedRecord } from "./support/ledger.ts";
 import { appendableProjectHandlers, projectListHandlerOf } from "./support/chain-handler.ts";
 import { makeTestEnv, seedConfig, seedSession, type TestEnv } from "./support/env.ts";
 import { type MockHandler, MockServer, onEndpoint } from "./support/server.ts";
@@ -157,9 +158,7 @@ const hex = (value: string): Uint8Array => {
 function serializedRecordOf(user: GeneratedIdentity): string {
   return serializeStoredMasterKey({
     suite: "maruhi/v2",
-    encPubHex: user.encPubHex,
     encSkHex: Redacted.make(user.encSkHex),
-    sigPubHex: user.sigPubHex,
     sigSkSeedHex: Redacted.make(user.sigSkSeedHex),
     ...(user === reserve ? { kind: "reserve" as const } : {}),
   });
@@ -560,10 +559,11 @@ describe("maruhi key recover --passkey (recovery)", () => {
     expect(stored).not.toContain(reserve.encSkHex);
     expect(stored).not.toContain(reserve.sigSkSeedHex);
     expect(stored).not.toContain(reserve.encPubHex);
-    const device = parseStoredMasterKey(stored ?? "");
-    if (device === null) throw new Error("expected a well-formed device-key record");
+    const parsed = parseStoredMasterKey(stored ?? "");
+    if (parsed === null) throw new Error("expected a well-formed device-key record");
+    const device = await loadedRecord(parsed);
     expect(device.suite).toBe("maruhi/v2");
-    expect(device.encPubHex).toMatch(/^[0-9a-f]{64}$/);
+    expect(device.encPubHex).toMatch(/^[0-9a-f]{2432}$/);
     expect(device.sigPubHex).toMatch(/^[0-9a-f]{64}$/);
     expect(env.logs[0]).toBe("Generated this device's key and stored it in the OS keychain");
     expect(env.logs[1]).toMatch(/^key fingerprint: [0-9a-f]{32}$/);

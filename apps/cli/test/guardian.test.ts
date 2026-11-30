@@ -84,9 +84,7 @@ function createHandler(record: (body: CreateBody) => void): MockHandler {
 function recordOf(user: GeneratedIdentity): StoredMasterKey {
   return {
     suite: "maruhi/v2",
-    encPubHex: user.encPubHex,
     encSkHex: Redacted.make(user.encSkHex),
-    sigPubHex: user.sigPubHex,
     sigSkSeedHex: Redacted.make(user.sigSkSeedHex),
     ...(user === reserve ? { kind: "reserve" as const } : {}),
   };

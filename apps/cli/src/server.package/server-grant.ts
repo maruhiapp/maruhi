@@ -10,7 +10,7 @@ import type {
   ServerGrant,
   SigningKeyPair,
 } from "@maruhi/crypto";
-import { decodeHex, isApprovalTarget } from "@maruhi/crypto";
+import { decodeHex, ENC_PUBLIC_KEY_BYTES, isApprovalTarget } from "@maruhi/crypto";
 import { Effect } from "effect";
 
 import type { MaruhiClient } from "../api.ts";
@@ -135,7 +135,7 @@ const fetchServerKeyConfig = Effect.fn("server-grant.fetchServerKeyConfig")(func
     );
   }
   const encPub = decodeHex(encPubHex);
-  if (encPub === null || encPub.length !== 32) {
+  if (encPub === null || encPub.length !== ENC_PUBLIC_KEY_BYTES) {
     return yield* Effect.fail(cliError("serverEncPubHex in /auth/config is malformed"));
   }
   const mismatch = cliError(

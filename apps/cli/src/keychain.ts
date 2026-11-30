@@ -47,11 +47,14 @@ export interface StoredToken {
 
 export interface StoredMasterKey {
   readonly suite: string;
-  readonly encPubHex: string;
   readonly encSkHex: Redacted.Redacted<string>;
-  readonly sigPubHex: string;
   readonly sigSkSeedHex: Redacted.Redacted<string>;
   readonly kind?: "reserve";
+}
+
+export interface MasterKeyRecord extends StoredMasterKey {
+  readonly encPubHex: string;
+  readonly sigPubHex: string;
 }
 
 function nonEmptyString(value: unknown): value is string {
@@ -116,7 +119,7 @@ function manualDeletionGuidance(entryName: string, kind: KeychainKind): string {
 }
 
 function hasCurrentMasterKeyShape(value: Record<string, unknown>): boolean {
-  return ["suite", "encPubHex", "encSkHex", "sigPubHex", "sigSkSeedHex"].every(
+  return ["suite", "encSkHex", "sigSkSeedHex"].every(
     (field) => typeof value[field] === "string",
   );
 }
@@ -215,19 +218,15 @@ export function parseStoredMasterKey(json: string): StoredMasterKey | null {
     if (
       isRecord(value) &&
       nonEmptyString(value["suite"]) &&
-      nonEmptyString(value["encPubHex"]) &&
       nonEmptyString(value["encSkHex"]) &&
       !isRedactedPlaceholder(value["encSkHex"]) &&
-      nonEmptyString(value["sigPubHex"]) &&
       nonEmptyString(value["sigSkSeedHex"]) &&
       !isRedactedPlaceholder(value["sigSkSeedHex"]) &&
       (value["kind"] === undefined || value["kind"] === "reserve")
     ) {
       return {
         suite: value["suite"],
-        encPubHex: value["encPubHex"],
         encSkHex: Redacted.make(value["encSkHex"], { label: "master-enc-sk" }),
-        sigPubHex: value["sigPubHex"],
         sigSkSeedHex: Redacted.make(value["sigSkSeedHex"], { label: "master-sig-seed" }),
         ...(value["kind"] === "reserve" ? { kind: "reserve" as const } : {}),
       };
@@ -241,9 +240,7 @@ export function parseStoredMasterKey(json: string): StoredMasterKey | null {
 export function serializeStoredMasterKey(record: StoredMasterKey): string {
   return JSON.stringify({
     suite: record.suite,
-    encPubHex: record.encPubHex,
     encSkHex: Redacted.value(record.encSkHex),
-    sigPubHex: record.sigPubHex,
     sigSkSeedHex: Redacted.value(record.sigSkSeedHex),
     ...(record.kind === undefined ? {} : { kind: record.kind }),
   });
