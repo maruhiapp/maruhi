@@ -272,7 +272,7 @@ describe("maruhi env rotate", () => {
     expect(await runCli(["env", "rotate", ENV_ID, "--reason", "busy test"], env.layer)).toBe(1);
     expect(state.rotateBodies).toHaveLength(5);
     expect(env.errors.join("\n")).toContain(
-      "The rotation kept being rejected with retryable conflicts (a chain-head conflict, or audit-head materialization in progress) after 5 attempts. Wait a moment and re-run — server-side progress is preserved",
+      "The rotation kept being rejected with retryable conflicts (a chain-head conflict, audit-head materialization in progress, or a lost DEK-wrap upload) after 5 attempts. Wait a moment and re-run — server-side progress is preserved",
     );
   });
 

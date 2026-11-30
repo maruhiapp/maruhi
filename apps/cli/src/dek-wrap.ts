@@ -59,6 +59,27 @@ function recipientEncPubDigestHex(recipient: WrapRecipient): string {
     : recipient.grant.serverEncPubDigestHex;
 }
 
+export function wrapSlotOf(wrap: {
+  readonly recipientUserId: string;
+  readonly recipientEncPubDigestHex: string;
+}): string {
+  return `${wrap.recipientUserId}\n${wrap.recipientEncPubDigestHex}`;
+}
+
+function recipientSlotOf(recipient: WrapRecipient): string {
+  return wrapSlotOf({
+    recipientUserId: recipientId(recipient),
+    recipientEncPubDigestHex: recipientEncPubDigestHex(recipient),
+  });
+}
+
+export function wrapRecipientSlots(
+  verified: VerifiedProject,
+  environmentId: EnvironmentId,
+): ReadonlySet<string> {
+  return new Set(wrapRecipientsOf(verified.state, environmentId).map(recipientSlotOf));
+}
+
 type WrapBuildResult =
   | { readonly kind: "ok"; readonly wrap: WrappedDek }
   | { readonly kind: "failed"; readonly reason: string };
@@ -168,15 +189,18 @@ export function wrapAndSignFor(input: {
   );
 }
 
-export const buildWrapCompleteSet = Effect.fn("dek-wrap.buildWrapCompleteSet")(function* (input: {
+export const buildMissingWraps = Effect.fn("dek-wrap.buildMissingWraps")(function* (input: {
   readonly verified: VerifiedProject;
   readonly environmentId: EnvironmentId;
   readonly epoch: number;
   readonly dek: Redacted.Redacted<Uint8Array>;
   readonly signerUserId: UserId;
   readonly signingKeyPair: SigningKeyPair;
+  readonly staged: ReadonlySet<string>;
 }): Effect.fn.Return<readonly WrappedDek[], CliError> {
-  const recipients = wrapRecipientsOf(input.verified.state, input.environmentId);
+  const recipients = wrapRecipientsOf(input.verified.state, input.environmentId).filter(
+    (recipient) => !input.staged.has(recipientSlotOf(recipient)),
+  );
   const wraps: WrappedDek[] = [];
   for (const recipient of recipients) {
     const label =
@@ -200,27 +224,6 @@ export const buildWrapCompleteSet = Effect.fn("dek-wrap.buildWrapCompleteSet")(f
   }
   return wraps;
 });
-
-export function sameWrapRecipientSet(
-  a: VerifiedProject,
-  b: VerifiedProject,
-  environmentId: EnvironmentId,
-): boolean {
-  const left = wrapRecipientsOf(a.state, environmentId);
-  const right = wrapRecipientsOf(b.state, environmentId);
-  if (left.length !== right.length) {
-    return false;
-  }
-  return left.every((recipient, index) => {
-    const other = right[index];
-    return (
-      other !== undefined &&
-      recipient.kind === other.kind &&
-      recipientId(recipient) === recipientId(other) &&
-      recipientEncPubHex(recipient) === recipientEncPubHex(other)
-    );
-  });
-}
 
 export const ROLE_RANK = { reader: 0, member: 1, admin: 2, owner: 3 } satisfies Record<
   Role,

@@ -27,6 +27,7 @@ import {
   type VectorEntry,
 } from "./chain-vectors.ts";
 import { identityOf, signerOf, wrapDekForAll } from "./data-crypto.ts";
+import { UNKNOWN_UPLOAD_ID } from "./data-fixture.ts";
 import { resetProjectDo } from "./project-do.ts";
 
 export const VECTOR_ORG = "org-vector-0001";
@@ -234,17 +235,17 @@ export async function submitComposite(
     headers: requestHeaders,
     body: JSON.stringify({ epoch }),
   });
-  let wrapUploadId = "00".repeat(16);
-  if (opened.status === 200) {
-    wrapUploadId = ((await opened.json()) as { uploadId: string }).uploadId;
-    if (deks.length > 0) {
-      const part = await SELF.fetch(`${uploads}/${wrapUploadId}/parts`, {
-        method: "POST",
-        headers: requestHeaders,
-        body: JSON.stringify({ deks }),
-      });
-      await part.body?.cancel();
-    }
+  const wrapUploadId =
+    opened.status === 200
+      ? ((await opened.json()) as { uploadId: string }).uploadId
+      : UNKNOWN_UPLOAD_ID;
+  if (opened.status === 200 && deks.length > 0) {
+    const part = await SELF.fetch(`${uploads}/${wrapUploadId}/parts`, {
+      method: "POST",
+      headers: requestHeaders,
+      body: JSON.stringify({ deks }),
+    });
+    await part.body?.cancel();
   }
   const body =
     entry.op === "create_environment"

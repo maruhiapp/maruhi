@@ -29,7 +29,7 @@ export const makeWrapQueries = (sql: SqlStorage) => ({
     Effect.sync(() => {
       const row = sql
         .exec(
-          "SELECT recipient_user_id, recipient_enc_pub_digest_hex FROM dek_wraps WHERE environment_id = ? AND epoch = ? ORDER BY recipient_user_id, recipient_enc_pub_digest_hex LIMIT 1",
+          "SELECT recipient_class, recipient_user_id, recipient_enc_pub_digest_hex FROM dek_wraps WHERE environment_id = ? AND epoch = ? ORDER BY recipient_user_id, recipient_enc_pub_digest_hex LIMIT 1",
           environmentId,
           epoch,
         )
@@ -37,7 +37,10 @@ export const makeWrapQueries = (sql: SqlStorage) => ({
       return row === undefined
         ? null
         : {
-            recipientUserId: userIdColumn(row, "recipient_user_id"),
+            recipientUserId:
+              stringColumn(row, "recipient_class") === "server"
+                ? keyFingerprintColumn(row, "recipient_user_id")
+                : userIdColumn(row, "recipient_user_id"),
             storedRecipientEncPubDigestHex: stringColumn(row, "recipient_enc_pub_digest_hex"),
           };
     }),

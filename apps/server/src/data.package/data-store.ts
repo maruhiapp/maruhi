@@ -324,7 +324,7 @@ export interface DataStoreShape extends WrapUploadOps {
     environmentId: EnvironmentId,
     epoch: number,
   ) => Effect.Effect<{
-    readonly recipientUserId: UserId;
+    readonly recipientUserId: UserId | KeyFingerprintHex;
     readonly storedRecipientEncPubDigestHex: string;
   } | null>;
   readonly countWrapRows: Effect.Effect<number>;

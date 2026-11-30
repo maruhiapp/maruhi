@@ -318,7 +318,77 @@ describe("maruhi env create", () => {
     expect(second.deks.map((wrap) => wrap.recipientUserId).toSorted()).toEqual(
       [owner.userId, other.userId].toSorted(),
     );
+    expect(second.wrapUploadId).toBe(first.wrapUploadId);
+    const parts = (servers.at(-1)?.requests ?? []).filter((request) =>
+      request.path.endsWith("/parts"),
+    );
+    expect(
+      parts.map((request) =>
+        (request.body as { deks: { recipientUserId: string }[] }).deks.map(
+          (wrap) => wrap.recipientUserId,
+        ),
+      ),
+    ).toEqual([[owner.userId], [other.userId]]);
     expect(env.logs.join("\n")).toContain("DEK wrapped for 2 current members");
+  });
+
+  it("retries a part refused with staged-wrap-bytes on the same upload (§12-12 resource bounds)", async () => {
+    const owner = await generateIdentity("user-owner-1111");
+    const built = await buildChain([{ actor: owner, operation: genesisOp(owner) }]);
+    const server = acceptingCreateServer({ projectId: built.projectId, base: built });
+    let refusals = 0;
+    const fullStaging = onEndpoint("wrapUploads.part", () => {
+      if (refusals > 0) {
+        return null;
+      }
+      refusals += 1;
+      return {
+        status: 422,
+        json: { _tag: "DataLimitExceeded", resource: "staged-wrap-bytes", limit: 1 },
+      };
+    });
+    const env = await startEnv(built.projectId, [fullStaging, ...server.handlers], owner);
+
+    expect(await runCli(["env", "create", "staging"], env.layer)).toBe(0);
+    const requests = servers.at(-1)?.requests ?? [];
+    expect(requests.filter((request) => request.path.endsWith("/wrap-uploads"))).toHaveLength(1);
+    expect(requests.filter((request) => request.path.endsWith("/parts"))).toHaveLength(2);
+    expect(server.bodies).toHaveLength(1);
+  });
+
+  it("re-stages the kept wraps under a new upload when the server lost the upload (§12-12 retries)", async () => {
+    const owner = await generateIdentity("user-owner-1111");
+    const built = await buildChain([{ actor: owner, operation: genesisOp(owner) }]);
+    const server = acceptingCreateServer({
+      projectId: built.projectId,
+      base: built,
+      onCreate: (call) =>
+        call === 0
+          ? {
+              status: 422,
+              json: { _tag: "DekWrapRejected", reason: "upload-unknown" },
+            }
+          : undefined,
+    });
+    let lostParts = 0;
+    const losingPart = onEndpoint("wrapUploads.part", () => {
+      if (lostParts > 0) {
+        return null;
+      }
+      lostParts += 1;
+      return { status: 404, json: { _tag: "WrapUploadNotFound" } };
+    });
+    const env = await startEnv(built.projectId, [losingPart, ...server.handlers], owner);
+
+    expect(await runCli(["env", "create", "staging"], env.layer)).toBe(0);
+    const [first, second] = server.bodies;
+    if (first === undefined || second === undefined) throw new Error("missing bodies");
+    expect(second.wrapUploadId).not.toBe(first.wrapUploadId);
+    expect(second.deks).toEqual(first.deks);
+    const opens = (servers.at(-1)?.requests ?? []).filter((request) =>
+      request.path.endsWith("/wrap-uploads"),
+    );
+    expect(opens).toHaveLength(3);
   });
 
   it("the ChainHeadConflict resync carries an extension check (no re-signing onto a shortened or forked chain)", async () => {
@@ -420,7 +490,7 @@ describe("maruhi env create", () => {
     expect(await runCli(["env", "create", "staging"], env.layer)).toBe(1);
     expect(server.bodies).toHaveLength(5);
     expect(env.errors.join("\n")).toContain(
-      "The environment creation kept being rejected with retryable conflicts (a chain-head conflict, or audit-head materialization in progress) after 5 attempts. Wait a moment and re-run — server-side progress is preserved",
+      "The environment creation kept being rejected with retryable conflicts (a chain-head conflict, audit-head materialization in progress, or a lost DEK-wrap upload) after 5 attempts. Wait a moment and re-run — server-side progress is preserved",
     );
   });
 

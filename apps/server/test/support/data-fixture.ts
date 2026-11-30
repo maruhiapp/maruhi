@@ -176,6 +176,7 @@ export async function stageWrapUpload(
     epoch,
   });
   if (opened.status !== 200) {
+    await opened.body?.cancel();
     return { kind: "staged", uploadId: UNKNOWN_UPLOAD_ID };
   }
   const { uploadId } = (await opened.json()) as { uploadId: string };

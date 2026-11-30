@@ -31,7 +31,7 @@ import {
   requireRoleInScope,
   storedEnvMeta,
 } from "../data.package/index.ts";
-import { checkWrapUploadCount, dekRegisteredEvent, ensureWrapSetAcceptable } from "../dek-wraps.ts";
+import { dekRegisteredEvent, ensureInitialWrapSetAcceptable } from "../dek-wraps.ts";
 import {
   ensureParentHead,
   insertAcceptedEntryPairSync,
@@ -101,24 +101,17 @@ const ensureCompositeWrapSet = Effect.fn("composite-programs.ensureCompositeWrap
       establishedEpoch: input.establishedEpoch,
       member: input.member,
     });
-    const countRejection = checkWrapUploadCount(deks.length);
-    if (countRejection !== null) {
-      return yield* rejectData(countRejection);
-    }
-    const signer = yield* ensureWrapSetAcceptable(
+    yield* ensureInitialWrapSetAcceptable(
       {
         projectId: input.projectId,
         environmentId: input.environmentId,
         state: input.appliedState,
         caller: input.member,
-        epochs: { min: input.establishedEpoch, max: input.establishedEpoch },
-        registration: "initial",
+        epoch: input.establishedEpoch,
+        signerKeyFingerprintHex: input.member.keyFingerprintHex,
       },
       deks,
     );
-    if (signer === null || signer.keyFingerprintHex !== input.member.keyFingerprintHex) {
-      return yield* rejectData({ kind: "dek-wrap-rejected", reason: "signature-invalid" });
-    }
     return deks;
   },
 );

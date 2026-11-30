@@ -23,7 +23,7 @@ import {
   checkWrapRequestCount,
   checkWrapUploadCount,
   dekRegisteredEvent,
-  ensureWrapSetAcceptable,
+  ensureInitialWrapSetAcceptable,
   ensureWrapSignatures,
 } from "../dek-wraps.ts";
 import type { StateCache } from "../do/chain-store.ts";
@@ -328,20 +328,17 @@ export const commitWrapUploadProgram = Effect.fn("programs-wrap-upload.commitWra
     }
     const store = yield* DataStore;
     const wraps = yield* store.listStagedWraps(upload);
-    const signer = yield* ensureWrapSetAcceptable(
+    const signer = yield* ensureInitialWrapSetAcceptable(
       {
         projectId,
         environmentId,
         state,
         caller: member,
-        epochs: { min: upload.epoch, max: upload.epoch },
-        registration: "initial",
+        epoch: upload.epoch,
+        signerKeyFingerprintHex: signingDevice.keyFingerprintHex,
       },
       wraps,
     );
-    if (signer === null || signer.keyFingerprintHex !== signingDevice.keyFingerprintHex) {
-      return yield* rejectData({ kind: "dek-wrap-rejected", reason: "signature-invalid" });
-    }
     const audit = yield* AuditStore;
     yield* Effect.sync(() => {
       for (const wrap of wraps) {

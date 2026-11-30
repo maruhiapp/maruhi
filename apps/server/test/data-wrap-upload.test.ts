@@ -1,4 +1,5 @@
-import { wrapDekTo } from "@maruhi/test-kit";
+import { testUserId } from "@maruhi/crypto/test-support";
+import { addMemberOp, wrapDekTo } from "@maruhi/test-kit";
 import { describe, expect, it } from "vite-plus/test";
 
 import { MAX_DEK_WRAPS_PER_UPLOAD, MAX_STAGED_WRAP_BYTES_PER_PROJECT } from "../src/policy.ts";
@@ -16,6 +17,7 @@ import {
   requestJson,
   rotateCompositeBody,
   rotateEnvironmentComposite,
+  seedMemberToken,
   stagedUploadIdOf,
   stageWrapUpload,
   STRANGER,
@@ -300,5 +302,120 @@ describe("committing a wrap upload (§12-12)", () => {
     expect(await stagedUploadCount()).toBe(0);
     const twice = await commitWrapUpload(token(MEMBER), ENV, repair);
     expect(twice.status).toBe(404);
+  });
+});
+
+describe("the re-judgment at commit (§12-12 — the chain state at the commit)", () => {
+  async function stagedRotation(): Promise<{ uploadId: string; dekCommitmentHex: string }> {
+    await createEnvironmentOk(fixture, ENV, "App");
+    const uploadId = await stagedUploadIdOf(
+      await stageWrapUpload(token(MEMBER), ENV, 2, await wrapsFor(ENV, ALL_MEMBERS, 2, MEMBER)),
+    );
+    return { uploadId, dekCommitmentHex: "ab".repeat(32) };
+  }
+
+  async function rotateWith(uploadId: string, dekCommitmentHex: string): Promise<Response> {
+    const body = await rotateCompositeBody(fixture, {
+      environmentId: ENV,
+      newEpoch: 2,
+      deks: [],
+      dekCommitmentHex,
+    });
+    return requestJson("POST", `/environments/${ENV}/rotate`, token(MEMBER), {
+      ...body,
+      wrapUploadId: uploadId,
+    });
+  }
+
+  it("refuses a staged recipient removed before the composite and keeps the upload", async () => {
+    const { uploadId, dekCommitmentHex } = await stagedRotation();
+    await appendOperation(fixture, OWNER, {
+      op: "remove_member",
+      payload: { targetUserId: READER },
+    });
+    const response = await rotateWith(uploadId, dekCommitmentHex);
+    expect(response.status).toBe(422);
+    expect(await reasonOf(response)).toBe("recipient-not-member");
+    expect(await stagedUploadCount()).toBe(1);
+  });
+
+  it("re-verifies every staged signature at the composite", async () => {
+    const { uploadId, dekCommitmentHex } = await stagedRotation();
+    await queryProjectDo(
+      projectId,
+      "UPDATE wrap_upload_wraps SET signature_hex = ? WHERE recipient_user_id = ?",
+      "00".repeat(64),
+      READER,
+    );
+    const response = await rotateWith(uploadId, dekCommitmentHex);
+    expect(response.status).toBe(422);
+    expect(await reasonOf(response)).toBe("signature-invalid");
+  });
+
+  it("keeps the upload through a head conflict and accepts it on the retry", async () => {
+    const { uploadId, dekCommitmentHex } = await stagedRotation();
+    const stale = await requestJson("POST", `/environments/${ENV}/rotate`, token(MEMBER), {
+      ...(await rotateCompositeBody(fixture, {
+        environmentId: ENV,
+        newEpoch: 2,
+        deks: [],
+        dekCommitmentHex,
+        parentHeadHashHex: "00".repeat(32),
+      })),
+      wrapUploadId: uploadId,
+    });
+    expect(stale.status).toBe(409);
+    expect(await stagedUploadCount()).toBe(1);
+    const accepted = await rotateWith(uploadId, dekCommitmentHex);
+    expect(accepted.status).toBe(200);
+    expect(await stagedUploadCount()).toBe(0);
+  });
+
+  it("refuses a staged recipient removed before the standalone commit", async () => {
+    const dek = await createEnvironmentOk(fixture, ENV, "App");
+    await queryProjectDo(projectId, "DELETE FROM dek_wraps WHERE environment_id = ?", ENV);
+    const uploadId = await stagedUploadIdOf(
+      await stageWrapUpload(
+        token(MEMBER),
+        ENV,
+        1,
+        await Promise.all(
+          ALL_MEMBERS.map((recipientUserId) =>
+            wrapDekTo({
+              projectId,
+              environmentId: ENV,
+              epoch: 1,
+              dek,
+              recipient: identityOf(recipientUserId),
+              signer: identityOf(MEMBER),
+            }),
+          ),
+        ),
+      ),
+    );
+    await appendOperation(fixture, OWNER, {
+      op: "remove_member",
+      payload: { targetUserId: READER },
+    });
+    const response = await commitWrapUpload(token(MEMBER), ENV, uploadId);
+    expect(response.status).toBe(422);
+    expect(await reasonOf(response)).toBe("recipient-not-member");
+  });
+});
+
+describe("scope at the open (§12-12)", () => {
+  it("refuses an environment outside the person's scope and a creation without scope all", async () => {
+    await createEnvironmentOk(fixture, ENV, "App");
+    await createEnvironmentOk(fixture, "env-other-0002", "Other");
+    const listed = testUserId("user-devmember-0010");
+    await seedMemberToken(fixture, listed, 9010);
+    await appendOperation(fixture, OWNER, addMemberOp(identityOf(listed), "member", [ENV]));
+    await openUpload(listed, 2);
+    for (const environmentId of ["env-other-0002", "env-new-0003"]) {
+      const response = await requestJson("POST", uploadsPath(environmentId), token(listed), {
+        epoch: 1,
+      });
+      expect(response.status).toBe(403);
+    }
   });
 });

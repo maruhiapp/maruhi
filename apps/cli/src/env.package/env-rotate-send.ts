@@ -4,7 +4,7 @@ import { Data, Effect, Redacted, Runtime } from "effect";
 
 import { signEntryAtHead } from "../chain-append.ts";
 import { resyncExtended, type VerifiedProject } from "../chain-sync.ts";
-import { buildWrapCompleteSet } from "../dek-wrap.ts";
+import { buildMissingWraps } from "../dek-wrap.ts";
 import { requireChainEnvironment } from "../deks.ts";
 import { CliError, cliError } from "../errors.ts";
 import { isServerRejection } from "../failure.ts";
@@ -12,7 +12,7 @@ import type { FloorHandle } from "../floor-check.ts";
 import type { ManifestFloor } from "../floor.ts";
 import { type ManifestDigestEntry, signNextManifest } from "../manifest.ts";
 import { retryOnConflict } from "../retry.ts";
-import { stageWrapUpload } from "../wrap-upload.ts";
+import { type StagedWrapSet, stageWrapSet } from "../wrap-upload.ts";
 import { signBoundaryCheckpoint } from "./boundary-checkpoint.ts";
 import {
   classifyCompositeConflict,
@@ -162,30 +162,39 @@ export const appendRotation = Effect.fn("env-rotate-send.appendRotation")(functi
   },
   CliError | RotateValuesConflictError
 > {
-  const buildWraps = (verified: VerifiedProject) =>
-    buildWrapCompleteSet({
-      verified,
-      environmentId: input.environmentId,
-      epoch: input.newEpoch,
-      dek: input.dek,
-      signerUserId: input.signerUserId,
-      signingKeyPair: input.signingKeyPair,
-    }).pipe(
-      Effect.flatMap((deks) =>
-        stageWrapUpload(input.client, {
-          projectId: verified.projectId,
-          environmentId: input.environmentId,
-          epoch: input.newEpoch,
-          deks,
-        }),
-      ),
+  const stageWraps = (
+    verified: VerifiedProject,
+    previous: { readonly wraps: StagedWrapSet; readonly uploadLost: boolean } | null,
+  ) =>
+    stageWrapSet(
+      input.client,
+      { projectId: verified.projectId, environmentId: input.environmentId, epoch: input.newEpoch },
+      {
+        verified,
+        previous: previous?.wraps ?? null,
+        uploadLost: previous?.uploadLost ?? false,
+        build: (staged) =>
+          buildMissingWraps({
+            verified,
+            environmentId: input.environmentId,
+            epoch: input.newEpoch,
+            dek: input.dek,
+            signerUserId: input.signerUserId,
+            signingKeyPair: input.signingKeyPair,
+            staged,
+          }),
+      },
     );
 
   let ambiguousSend = false;
   let lastSent: AcceptedRotation | null = null;
   const attempted = yield* asOutcome(
     retryOnConflict(
-      { verified: input.baseline, member: input.member, wraps: yield* buildWraps(input.baseline) },
+      {
+        verified: input.baseline,
+        member: input.member,
+        wraps: yield* stageWraps(input.baseline, null),
+      },
       {
         maxAttempts: MAX_ATTEMPTS,
         attempt: (state) =>
@@ -308,10 +317,9 @@ export const appendRotation = Effect.fn("env-rotate-send.appendRotation")(functi
           }),
         passthrough: RotateValuesConflictError,
         classify: classifyCompositeConflict,
-        recover: (state) =>
-          recoverComposite(state, {
+        recover: (state, conflict) =>
+          recoverComposite(state, conflict, {
             resync: input.resync,
-            environmentId: input.environmentId,
             recheck: (resynced) =>
               Effect.gen(function* () {
                 const member = yield* ensureRotatable(
@@ -330,7 +338,7 @@ export const appendRotation = Effect.fn("env-rotate-send.appendRotation")(functi
                 }
                 return member;
               }),
-            buildWraps,
+            stageWraps,
           }),
         exhaustedMessage: compositeExhaustedMessage("The rotation", MAX_ATTEMPTS),
       },
