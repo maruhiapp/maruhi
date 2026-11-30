@@ -251,7 +251,7 @@ describe("reseal's DEK hygiene", () => {
     expect(zeroizes).toBe(0);
   });
 
-  it("answers not-configured without touching the wraps on an unset ikm", async () => {
+  it("answers not-configured without touching the wraps on an unset seed", async () => {
     const key = makeServerKey(undefined);
     const fillSpy = vi.spyOn(Uint8Array.prototype, "fill");
     const outcome = await Effect.runPromise(
@@ -285,7 +285,7 @@ describe("makeServerKeyFromEnv (the DO's env-facing construction)", () => {
     expect(await Effect.runPromise(fromStore.info)).toEqual(direct);
   });
 
-  it("treats a failed store read as unconfigured, like an unset ikm", async () => {
+  it("treats a failed store read as unconfigured, like an unset seed", async () => {
     const failingStore: SecretsStoreSecret = {
       get: () => Promise.reject(new Error("store read failed")),
     };
