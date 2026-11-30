@@ -14,6 +14,7 @@ import { fingerprintWordsChecks } from "./checks/fingerprint-words.ts";
 import { headAttestationChecks } from "./checks/head-attestation.ts";
 import { inviteAcceptSignatureChecks } from "./checks/invite-accept-signature.ts";
 import { inviteLinkChecks } from "./checks/invite-link.ts";
+import { keyUniquenessChecks } from "./checks/key-uniqueness.ts";
 import { keysChecks } from "./checks/keys.ts";
 import { leaseWrapChecks } from "./checks/lease-wrap.ts";
 import { masterKeyWrapChecks } from "./checks/master-key-wrap.ts";
@@ -54,6 +55,7 @@ export async function runAllChecks(): Promise<CheckResult[]> {
   groups.push(await checkpointChecks());
   groups.push(await checkpointDigestChecks());
   groups.push(recipientSetsChecks());
+  groups.push(keyUniquenessChecks());
   groups.push(await valueSignatureChecks());
   groups.push(await metadataSignatureChecks());
   groups.push(await envManifestChecks());

@@ -7993,6 +7993,127 @@ def gen_recipient_sets():
     )
 
 
+def gen_key_uniqueness():
+    def seed(label: str, kind: str) -> bytes:
+        return sha256(f"key-uniqueness {kind} {label}".encode())
+
+    def device(label: str, current: bool) -> dict:
+        key = make_user(seed(label, "enc"), seed(label, "sig"))
+        return {
+            "label": label,
+            "key_fingerprint_hex": key["fp_hex"],
+            "enc_pub_hex": key["enc_pub_hex"],
+            "sig_pub_hex": key["sig_pub_hex"],
+            "current": current,
+        }
+
+    def server(label: str, valid: bool) -> dict:
+        key = make_server(seed(label, "server-enc"))
+        return {
+            "label": label,
+            "server_key_fingerprint_hex": key["fp_hex"],
+            "server_enc_pub_hex": key["enc_pub_hex"],
+            "valid": valid,
+        }
+
+    laptop = device("alice laptop", True)
+    phone = device("alice phone", True)
+    bob = device("bob laptop", True)
+    carol = device("carol laptop (member removed)", False)
+    retired = device("alice old laptop (device revoked)", False)
+    live = server("server-live", True)
+    revoked = server("server-revoked (grant revoked)", False)
+    fixtures = {
+        "history": {
+            "devices": [laptop, phone, bob, carol, retired],
+            "named_server_keys": [live, revoked],
+        }
+    }
+
+    fresh = make_user(seed("fresh device", "enc"), seed("fresh device", "sig"))
+    other = make_user(seed("other device", "enc"), seed("other device", "sig"))
+    fresh_server = make_server(seed("fresh server", "server-enc"))
+
+    def device_candidate(enc_pub_hex: str, sig_pub_hex: str, fp_hex: str) -> dict:
+        return {
+            "kind": "device",
+            "key_fingerprint_hex": fp_hex,
+            "enc_pub_hex": enc_pub_hex,
+            "sig_pub_hex": sig_pub_hex,
+        }
+
+    def server_candidate(enc_pub_hex: str, fp_hex: str) -> dict:
+        return {"kind": "server", "server_key_fingerprint_hex": fp_hex, "server_enc_pub_hex": enc_pub_hex}
+
+    def case(name: str, candidate: dict, expected_reason, note: str) -> dict:
+        return {
+            "name": name,
+            "fixture": "history",
+            "candidate": candidate,
+            "expected_reason": expected_reason,
+            "note": note,
+        }
+
+    member_key = "duplicate-member-key"
+    server_key = "duplicate-server-key"
+    cases = [
+        case("device-fresh", device_candidate(fresh["enc_pub_hex"], fresh["sig_pub_hex"], fresh["fp_hex"]), None,
+             "a key pair no device and no grant has used, with its own fingerprint"),
+        case("device-returning-same-pair", device_candidate(carol["enc_pub_hex"], carol["sig_pub_hex"], carol["key_fingerprint_hex"]), None,
+             "the removed member's own key pair registered again: the same keys keep the same fingerprint, which is not a collision"),
+        case("device-fingerprint-of-current-device", device_candidate(fresh["enc_pub_hex"], fresh["sig_pub_hex"], laptop["key_fingerprint_hex"]), member_key,
+             "a different key pair whose fingerprint is alice laptop's (a ground collision; both keys differ, so the key clauses alone accept it)"),
+        case("device-fingerprint-of-removed-member-device", device_candidate(fresh["enc_pub_hex"], fresh["sig_pub_hex"], carol["key_fingerprint_hex"]), member_key,
+             "the fingerprint of a device whose member was removed: the device clause spans the whole history, current or not"),
+        case("device-fingerprint-of-revoked-device", device_candidate(fresh["enc_pub_hex"], fresh["sig_pub_hex"], retired["key_fingerprint_hex"]), member_key,
+             "the fingerprint of a revoked device: §5.1's and §6.6's signer-key selection still searches it"),
+        case("device-fingerprint-of-past-device-one-key-differs", device_candidate(carol["enc_pub_hex"], other["sig_pub_hex"], carol["key_fingerprint_hex"]), member_key,
+             "carol's enc key with a different sig key under carol's fingerprint: different means either key differs"),
+        case("device-fingerprint-of-past-device-other-key-differs", device_candidate(other["enc_pub_hex"], carol["sig_pub_hex"], carol["key_fingerprint_hex"]), member_key,
+             "carol's sig key with a different enc key under carol's fingerprint: the mirror of the case above"),
+        case("device-fingerprint-of-named-server-key", device_candidate(fresh["enc_pub_hex"], fresh["sig_pub_hex"], live["server_key_fingerprint_hex"]), member_key,
+             "a device fingerprint equal to the valid grant's server-key fingerprint"),
+        case("device-fingerprint-of-revoked-server-key", device_candidate(fresh["enc_pub_hex"], fresh["sig_pub_hex"], revoked["server_key_fingerprint_hex"]), member_key,
+             "a device fingerprint equal to a revoked grant's server-key fingerprint: a named key stays named"),
+        case("device-enc-key-of-current-device", device_candidate(phone["enc_pub_hex"], fresh["sig_pub_hex"], fresh["fp_hex"]), member_key,
+             "the key clause: alice phone's enc key"),
+        case("device-sig-key-of-current-device", device_candidate(fresh["enc_pub_hex"], bob["sig_pub_hex"], fresh["fp_hex"]), member_key,
+             "the key clause: bob laptop's sig key"),
+        case("device-enc-key-of-revoked-server-key", device_candidate(revoked["server_enc_pub_hex"], fresh["sig_pub_hex"], fresh["fp_hex"]), member_key,
+             "the key clause: an enc key a grant has named, since revoked"),
+        case("server-fresh", server_candidate(fresh_server["enc_pub_hex"], fresh_server["fp_hex"]), None,
+             "a server key no grant has named and no device holds"),
+        case("server-regrant-same-key", server_candidate(live["server_enc_pub_hex"], live["server_key_fingerprint_hex"]), None,
+             "the valid grant's own key again: the same key keeps its fingerprint"),
+        case("server-regrant-revoked-key", server_candidate(revoked["server_enc_pub_hex"], revoked["server_key_fingerprint_hex"]), None,
+             "the revoked grant's own key again"),
+        case("server-fingerprint-of-named-server-key", server_candidate(fresh_server["enc_pub_hex"], live["server_key_fingerprint_hex"]), server_key,
+             "a different server key under the valid grant's fingerprint (a ground collision)"),
+        case("server-fingerprint-of-revoked-server-key", server_candidate(fresh_server["enc_pub_hex"], revoked["server_key_fingerprint_hex"]), server_key,
+             "a different server key under a revoked grant's fingerprint: grants are keyed by fingerprint for the whole history"),
+        case("server-fingerprint-of-current-device", server_candidate(fresh_server["enc_pub_hex"], phone["key_fingerprint_hex"]), server_key,
+             "a server-key fingerprint equal to alice phone's device fingerprint"),
+        case("server-fingerprint-of-removed-member-device", server_candidate(fresh_server["enc_pub_hex"], carol["key_fingerprint_hex"]), None,
+             "the server-key clause compares current devices only, so a removed member's device fingerprint does not block it"),
+        case("server-fingerprint-of-revoked-device", server_candidate(fresh_server["enc_pub_hex"], retired["key_fingerprint_hex"]), None,
+             "a revoked device's fingerprint does not block a server key either: the device is no longer current"),
+        case("server-enc-key-of-current-device", server_candidate(bob["enc_pub_hex"], fresh_server["fp_hex"]), server_key,
+             "the key clause: bob laptop's enc key"),
+        case("server-enc-key-of-removed-member-device", server_candidate(carol["enc_pub_hex"], fresh_server["fp_hex"]), None,
+             "the key clause compares current devices only: a removed member's enc key can be granted"),
+    ]
+
+    write(
+        "key-uniqueness.json",
+        {
+            "description": "CRYPTO_SPEC §6.2 key uniqueness, the fingerprint clauses (2026-11-30) beside the key clauses, as predicate vectors over a verification state. A chain-entry vector would need a real 128-bit fingerprint collision, so the candidates here carry a given fingerprint that may collide; the fixture's own fingerprints are computed per §3 / §9. This file references no other file",
+            "rule": "A device key (enc, sig, fp) may be registered unless: a current device holds enc or sig; a grant has named enc; an earlier device key of the chain, current or not, had fp with a different enc or sig; or a grant has named a server key whose fingerprint is fp. Its reason is duplicate-member-key. A server key (enc, fp) may be named by a grant unless: a current device holds enc; a current device's fingerprint is fp; or a grant has named a different server key whose fingerprint is fp. Its reason is duplicate-server-key. In the fixture, current = false marks a device that is no longer current (revoked, or its member removed), and valid = false a grant since revoked; both still count where the rule says earlier or named",
+            "fixtures": fixtures,
+            "cases": cases,
+        },
+    )
+
+
 if __name__ == "__main__":
     gen_encoding()
     gen_variable_encryption()
@@ -8010,3 +8131,4 @@ if __name__ == "__main__":
     gen_recovery_wrap()
     gen_checkpoint_digest()
     gen_recipient_sets()
+    gen_key_uniqueness()

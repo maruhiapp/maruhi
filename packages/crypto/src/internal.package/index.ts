@@ -95,6 +95,14 @@ export {
   type WrapRecipient,
   wrapRecipientsOf,
 } from "./recipient-set.ts";
+export {
+  type DeviceKeyCandidate,
+  deviceKeyUniquenessReason,
+  type KeyUniquenessIndex,
+  type RegisteredDeviceKeys,
+  type ServerKeyCandidate,
+  serverKeyUniquenessReason,
+} from "./key-uniqueness.ts";
 export { type AuditHeadRow, computeAuditHeadHash, computeAuditRowDigest } from "./audit-head.ts";
 export {
   buildDekCommitmentBytes,

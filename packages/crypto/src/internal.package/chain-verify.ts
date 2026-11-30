@@ -31,6 +31,11 @@ import {
 } from "./chain-types.ts";
 import type { ChainInvalidReason, CryptoResult } from "./errors.ts";
 import { sha256 } from "./hash.ts";
+import {
+  deviceKeyUniquenessReason,
+  type RegisteredDeviceKeys,
+  serverKeyUniquenessReason,
+} from "./key-uniqueness.ts";
 import { ENC_PUBLIC_KEY_BYTES } from "./keys.ts";
 import {
   ALL_SCOPE,
@@ -82,9 +87,12 @@ interface MutableChainState {
   readonly serverGrants: Map<string, ServerGrant>;
   readonly environments: Map<string, MutableEnvironmentState>;
   readonly checkpoints: Map<string, EnvironmentCheckpointState>;
-  readonly memberEncPubs: Set<string>;
-  readonly memberSigPubs: Set<string>;
+  readonly currentEncPubs: Set<string>;
+  readonly currentSigPubs: Set<string>;
+  readonly currentFingerprints: Set<string>;
+  readonly registeredKeysByFingerprint: Map<string, RegisteredDeviceKeys>;
   readonly namedServerKeys: Map<string, KeyFingerprintHex>;
+  readonly namedServerKeysByFingerprint: Map<string, string>;
   approvalPolicy: ApprovalPolicy | null;
   readonly pendingProposals: Map<string, MutablePendingProposal>;
 }
@@ -454,24 +462,30 @@ function actorContextOf(member: ChainMember, device: ChainDevice): ActorContext 
 }
 
 function indexDeviceKeys(state: MutableChainState, device: ChainDevice): void {
-  state.memberEncPubs.add(device.encPubHex);
-  state.memberSigPubs.add(device.sigPubHex);
+  state.currentEncPubs.add(device.encPubHex);
+  state.currentSigPubs.add(device.sigPubHex);
+  state.currentFingerprints.add(device.keyFingerprintHex);
+  state.registeredKeysByFingerprint.set(device.keyFingerprintHex, {
+    encPubHex: device.encPubHex,
+    sigPubHex: device.sigPubHex,
+  });
 }
 
 function unindexDeviceKeys(state: MutableChainState, device: ChainDevice): void {
-  state.memberEncPubs.delete(device.encPubHex);
-  state.memberSigPubs.delete(device.sigPubHex);
+  state.currentEncPubs.delete(device.encPubHex);
+  state.currentSigPubs.delete(device.sigPubHex);
+  state.currentFingerprints.delete(device.keyFingerprintHex);
 }
 
-function registersTakenKey(
+async function registeredKeyReason(
   state: MutableChainState,
   keys: { readonly encPubHex: string; readonly sigPubHex: string },
-): boolean {
-  return (
-    state.memberEncPubs.has(keys.encPubHex) ||
-    state.memberSigPubs.has(keys.sigPubHex) ||
-    state.namedServerKeys.has(keys.encPubHex)
-  );
+): Promise<ChainInvalidReason | null> {
+  return deviceKeyUniquenessReason(state, {
+    keyFingerprintHex: await userFingerprintHex(keys.encPubHex, keys.sigPubHex),
+    encPubHex: keys.encPubHex,
+    sigPubHex: keys.sigPubHex,
+  });
 }
 
 async function firstDeviceOf(
@@ -724,19 +738,19 @@ function resolveTargetedOp(
   return target;
 }
 
-function addMemberReason(
+async function addMemberReason(
   operation: Extract<ProposableOperation, { op: "add_member" }>,
   actor: ActorContext,
   state: MutableChainState,
-): ChainInvalidReason | null {
+): Promise<ChainInvalidReason | null> {
   const p = operation.payload;
   if (state.members.has(p.targetUserId)) {
     return "duplicate-member";
   }
-  if (registersTakenKey(state, p)) {
-    return "duplicate-member-key";
-  }
-  return memberScopeReason(operation, p.role, actor, undefined, state);
+  return (
+    (await registeredKeyReason(state, p)) ??
+    memberScopeReason(operation, p.role, actor, undefined, state)
+  );
 }
 
 function changeRoleReason(
@@ -774,14 +788,15 @@ function removeMemberReason(
   return quorumReachableAfter(operation, state, target) ? null : "approval-quorum-unreachable";
 }
 
-function addDeviceReason(
+async function addDeviceReason(
   operation: Extract<ProposableOperation, { op: "add_device" }>,
   actor: ActorContext,
   state: MutableChainState,
-): ChainInvalidReason | null {
+): Promise<ChainInvalidReason | null> {
   const p = operation.payload;
-  if (registersTakenKey(state, p)) {
-    return "duplicate-member-key";
+  const keyReason = await registeredKeyReason(state, p);
+  if (keyReason !== null) {
+    return keyReason;
   }
   return (
     scopeEnvironmentsReason(p, state) ??
@@ -838,13 +853,14 @@ async function grantServerReason(
     return "environment-deleted";
   }
   const existing = state.serverGrants.get(p.serverKeyFingerprintHex);
-  if (existing !== undefined) {
-    const newScope = new Set(p.scopeEnvironmentIds);
-    if (existing.scopeEnvironmentIds.some((id) => !newScope.has(id))) {
-      return "grant-scope-narrowed";
-    }
+  const newScope = new Set(p.scopeEnvironmentIds);
+  if (
+    existing?.serverEncPubHex === p.serverEncPubHex &&
+    existing.scopeEnvironmentIds.some((id) => !newScope.has(id))
+  ) {
+    return "grant-scope-narrowed";
   }
-  return state.memberEncPubs.has(p.serverEncPubHex) ? "duplicate-server-key" : null;
+  return serverKeyUniquenessReason(state, p);
 }
 
 function createEnvironmentReason(
@@ -1066,6 +1082,7 @@ async function applyGrantServer(
   const p = operation.payload;
   const serverEncPubDigestHex = encodeHex(await encPubDigestOf(p.serverEncPubHex));
   state.namedServerKeys.set(p.serverEncPubHex, p.serverKeyFingerprintHex);
+  state.namedServerKeysByFingerprint.set(p.serverKeyFingerprintHex, p.serverEncPubHex);
   state.serverGrants.set(p.serverKeyFingerprintHex, {
     serverKeyFingerprintHex: p.serverKeyFingerprintHex,
     serverEncPubHex: p.serverEncPubHex,
@@ -1535,9 +1552,12 @@ async function verifyChainCore(
     serverGrants: new Map(),
     environments: new Map(),
     checkpoints: new Map(),
-    memberEncPubs: new Set(),
-    memberSigPubs: new Set(),
+    currentEncPubs: new Set(),
+    currentSigPubs: new Set(),
+    currentFingerprints: new Set(),
+    registeredKeysByFingerprint: new Map(),
     namedServerKeys: new Map(),
+    namedServerKeysByFingerprint: new Map(),
     approvalPolicy: null,
     pendingProposals: new Map(),
   };
