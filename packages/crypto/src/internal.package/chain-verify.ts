@@ -852,15 +852,15 @@ async function grantServerReason(
   if (p.scopeEnvironmentIds.some((environmentId) => isDeletedEnvironment(state, environmentId))) {
     return "environment-deleted";
   }
-  const keyReason = serverKeyUniquenessReason(state, p);
-  if (keyReason !== null) {
-    return keyReason;
-  }
   const existing = state.serverGrants.get(p.serverKeyFingerprintHex);
   const newScope = new Set(p.scopeEnvironmentIds);
-  return existing?.scopeEnvironmentIds.some((id) => !newScope.has(id)) === true
-    ? "grant-scope-narrowed"
-    : null;
+  if (
+    existing?.serverEncPubHex === p.serverEncPubHex &&
+    existing.scopeEnvironmentIds.some((id) => !newScope.has(id))
+  ) {
+    return "grant-scope-narrowed";
+  }
+  return serverKeyUniquenessReason(state, p);
 }
 
 function createEnvironmentReason(
