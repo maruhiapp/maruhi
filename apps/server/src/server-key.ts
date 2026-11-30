@@ -54,7 +54,7 @@ export interface ServerKeyShape {
 
 export class ServerKey extends Context.Service<ServerKey, ServerKeyShape>()("ServerKey") {}
 
-interface DerivedServerKey {
+interface LoadedServerKey {
   readonly info: ServerKeyInfo;
   readonly keyPair: EncryptionKeyPair;
 }
@@ -64,10 +64,10 @@ const unusable = new ServerKeyUnusableError();
 
 type KnownAnswerCheck = () => Promise<boolean>;
 
-const derive: (
+const load: (
   seedHex: Redacted.Redacted<string> | undefined,
   knownAnswerHolds: KnownAnswerCheck,
-) => Effect.Effect<DerivedServerKey | null> = Effect.fn("server-key.derive")(
+) => Effect.Effect<LoadedServerKey | null> = Effect.fn("server-key.load")(
   function* (seedHex: Redacted.Redacted<string> | undefined, knownAnswerHolds: KnownAnswerCheck) {
     if (seedHex === undefined) {
       return null;
@@ -120,8 +120,8 @@ export function makeServerKey(
   seedHex: Redacted.Redacted<string> | undefined,
   knownAnswerHolds: KnownAnswerCheck = () => xwingKnownAnswerHolds(),
 ): ServerKeyShape {
-  const derived = Effect.runSync(Effect.cached(derive(seedHex, knownAnswerHolds)));
-  const shared = Effect.uninterruptible(derived);
+  const loaded = Effect.runSync(Effect.cached(load(seedHex, knownAnswerHolds)));
+  const shared = Effect.uninterruptible(loaded);
   return {
     info: Effect.map(shared, (key) => key?.info ?? null),
     reseal: Effect.fn("server-key.reseal")(function* (input) {

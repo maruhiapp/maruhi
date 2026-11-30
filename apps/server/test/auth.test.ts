@@ -1257,7 +1257,7 @@ describe("GET /auth/config's server-key public surface (AUTH_SPEC §4 / CRYPTO_S
     });
   });
 
-  it("treats a malformed ikm as unconfigured (fields omitted, login stays available)", async () => {
+  it("treats a malformed seed as unconfigured (fields omitted, login stays available)", async () => {
     for (const bad of ["not-hex", "abcd", "ab".repeat(31), "AB".repeat(32)]) {
       const response = await worker.fetch(incoming(`${BASE}/auth/config`), {
         ...env,
