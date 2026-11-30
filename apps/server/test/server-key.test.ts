@@ -45,6 +45,8 @@ async function storedServerWrap(info: ServerKeyInfo) {
   };
 }
 
+const SELF_TEST_PASSES = () => Promise.resolve(true);
+
 const resealInput = (wraps: readonly StoredServerWrap[]) => ({
   projectId: testProjectId(PROJECT_ID),
   environmentId: testEnvironmentId("prod"),
@@ -55,7 +57,7 @@ const resealInput = (wraps: readonly StoredServerWrap[]) => ({
 
 describe("makeServerKey's derivation cache", () => {
   it("derives once however many info / reseal calls race", async () => {
-    const key = makeServerKey(SEED);
+    const key = makeServerKey(SEED, SELF_TEST_PASSES);
     const importSpy = vi.spyOn(crypto.subtle, "importKey");
     const [a, b, resealed, d] = await Effect.runPromise(
       Effect.all([key.info, key.info, key.reseal(resealInput([])), key.info], {
@@ -87,7 +89,7 @@ describe("makeServerKey's derivation cache", () => {
       .spyOn(crypto.subtle, "importKey")
       .mockImplementationOnce(((...args: readonly unknown[]) =>
         importGate.then(() => realImport(...args))) as typeof crypto.subtle.importKey);
-    const key = makeServerKey(SEED);
+    const key = makeServerKey(SEED, SELF_TEST_PASSES);
     const fiber = Effect.runFork(key.info);
     await vi.waitFor(() => expect(importSpy).toHaveBeenCalled());
     Effect.runFork(Fiber.interrupt(fiber));
@@ -120,6 +122,31 @@ describe("makeServerKey's derivation cache", () => {
     }
     const imports = importSpy.mock.calls.length;
     importSpy.mockRestore();
+    expect(imports).toBe(0);
+  });
+});
+
+describe("the X-Wing known-answer self-test at key load (CRYPTO_SPEC §9)", () => {
+  it("passes on this runtime, so a configured seed loads", async () => {
+    expect(await Effect.runPromise(makeServerKey(SEED).info)).not.toBeNull();
+  });
+
+  it("refuses every server-key operation when the self-test fails", async () => {
+    const importSpy = vi.spyOn(crypto.subtle, "importKey");
+    const key = makeServerKey(SEED, () => Promise.resolve(false));
+    const info = await Effect.runPromise(key.info);
+    const resealed = await Effect.runPromise(
+      key.reseal(resealInput([])).pipe(
+        Effect.match({
+          onSuccess: () => "succeeded" as const,
+          onFailure: (failure) => failure,
+        }),
+      ),
+    );
+    const imports = importSpy.mock.calls.length;
+    importSpy.mockRestore();
+    expect(info).toBeNull();
+    expect(resealed).toBe("not-configured");
     expect(imports).toBe(0);
   });
 });

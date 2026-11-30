@@ -337,7 +337,11 @@ CRYPTO_SPEC §4 identifiers.
   carries no FP (this asymmetry preserves the semantics "FP = evidence of a
   signature" and is not flattened)
 - `dek.registered` / `dek.deleted` granularity is **1 row per recipient**
-  (2026-08-02 session 08 proposal): §5.1's column structure is 1 row 1 target
+  (2026-08-02 session 08 proposal), counted per wrap slot: a member recipient
+  holds one slot per device key (AUTH_SPEC §12-6 — the slot names the recipient
+  enc key digest), so a registration or deletion covering several of one
+  member's devices writes one row per slot, with the same columns. §5.1's
+  column structure is 1 row 1 target
   (target_user_id is single-valued), and per-recipient rows let "when was the
   wrap for this recipient registered / deleted" be fetched directly via the
   index (target_user_id, seq). Registration is a low-frequency event (only on

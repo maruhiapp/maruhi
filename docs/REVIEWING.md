@@ -107,7 +107,8 @@ independent the expected values are depends on the file:
 - The HPKE Seal direction, which panva cannot derandomize, comes from hpke-js
   in four `.mjs` generators (dek-wrap, lease-wrap, sealed-value,
   master-key-wrap). That is a different HPKE implementation and a different
-  X25519, but its AES-GCM and HKDF run on WebCrypto, and
+  X-Wing (`@hpke/hybridkem-x-wing`), but its AES-GCM and HKDF run on
+  WebCrypto, and
   `generate-master-key-wrap.mjs` also computes HKDF, AES-GCM and SHA-256 with
   Bun's WebCrypto.
 - `verify_reference.mjs` is independent code (it does not import
@@ -116,7 +117,12 @@ independent the expected values are depends on the file:
   not the primitives.
 
 The HPKE layer is also checked against the official RFC 9180 vectors in
-`packages/crypto/test/checks/rfc9180.ts`.
+`packages/crypto/test/checks/rfc9180.ts`. X-Wing is checked against the
+draft-connolly-cfrg-xwing-kem-11 known answers and the draft-ietf-hpke-pq-05
+MLKEM768-X25519 case in `packages/crypto/test/checks/xwing-kat.ts`.
+`verify_reference.mjs` re-derives every vector's X-Wing key with
+`@hpke/hybridkem-x-wing` and opens the wraps with `@panva/hpke-noble`'s
+X-Wing, both independent of the shipping `hpke`.
 
 With Bun (version in `.bun-version`) and `python3` with `cryptography`
 installed:
@@ -181,7 +187,7 @@ In #336 the R3 names the new chain op itself: `new chain op(s)`
 declarations and the vectors' `op` values) and `new field order(s)`
 (`delete_environment: ["environment_id"]`, from `payload_field_order` in
 `chain-entries.json`), next to the two changed fixtures. Chain-entry signed
-bytes begin with the bare suite (`maruhi/v1`), so their shape is reported as
+bytes begin with the bare suite (`maruhi/v2`), so their shape is reported as
 `<suite> ×N`. A chain-op change still deserves a direct read of
 `chain-canonical.ts` (payload encoding), `chain-verify.ts` and CRYPTO_SPEC
 §6.2: the aid names what is new, not whether it is right.

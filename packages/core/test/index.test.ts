@@ -129,6 +129,7 @@ const BARE_PROMISE_OPERATIONS = [
   "exportSigningPublicKey",
   "generateEncryptionKeyPair",
   "generateSigningKeyPair",
+  "xwingKnownAnswerHolds",
 ] as const satisfies readonly CryptoPromiseOperation[];
 type AllOperationsCovered = CryptoPromiseOperation extends (typeof BARE_PROMISE_OPERATIONS)[number]
   ? true
@@ -149,6 +150,7 @@ describe("cryptoPromise", () => {
       exportSigningPublicKey: () => Promise.resolve(sigPub),
       generateEncryptionKeyPair: () => Promise.resolve(encPair),
       generateSigningKeyPair: () => Promise.resolve(sigPair),
+      xwingKnownAnswerHolds: () => Promise.resolve(true),
     };
   });
 

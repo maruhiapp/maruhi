@@ -165,18 +165,27 @@ project explicitly runs `maruhi server grant` to disclose that environment's DEK
 to the server). Skip this entire section if you do not (everything else still
 works with the secret unset, and the server remains a ciphertext store).
 
-### Register the key material (IKM)
+### Register the key seed
 
 Generate 32 bytes of randomness as hex (64 characters) and register it as a
-Workers Secret:
+Workers Secret (the secret keeps its historical name `SERVER_ENC_KEY_IKM`):
 
 ```sh
 openssl rand -hex 32 | tr -d '\n' | bunx cf workers secrets update SERVER_ENC_KEY_IKM --type secret_text --worker maruhi-server
 ```
 
-The server derives an X25519 keypair from this IKM deterministically (RFC 9180
-DeriveKeyPair). The IKM is private-key material, so **do not keep a local copy**
-(pipe it straight into registration; do not leave it in shell history or a file).
+The value is the seed of the server's X-Wing (MLKEM768-X25519) keypair: the
+server imports it directly as the private key and computes the public key from
+it (CRYPTO_SPEC §9). The seed is private-key material, so **do not keep a local
+copy** (pipe it straight into registration; do not leave it in shell history or
+a file).
+
+When the worker first loads the key it decapsulates one fixed X-Wing
+known-answer vector. If the runtime gives a different result, it logs
+`the X-Wing known-answer self-test failed` and refuses every server-key
+operation, as if no seed were set. The worker needs the
+`webcrypto_modern_algorithms` compatibility flag, which the shipped
+configuration already sets.
 
 ### Record the fingerprint (the comparison baseline)
 
@@ -185,7 +194,7 @@ safe:
 
 ```sh
 curl <deploy-url>/auth/config
-# → {"githubClientId":"...","serverKeyFingerprintHex":"<32-char hex>","serverEncPubHex":"<64-char hex>"}
+# → {"githubClientId":"...","serverKeyFingerprintHex":"<32-char hex>","serverEncPubHex":"<2432-char hex>"}
 ```
 
 Before disclosing anything, `maruhi server grant` shows the FP of the key the
@@ -203,7 +212,7 @@ still trustworthy.
 > which is a different act from re-fetching it at grant time. The only value you
 > may pass is one you recorded out of band.
 
-### Changing the IKM = changing the server key
+### Changing the seed = changing the server key
 
 Putting a new `SERVER_ENC_KEY_IKM` changes the server key itself (wraps addressed
 to the old key will not open under the new one, and the FP changes too). If you
@@ -1037,7 +1046,10 @@ or newer.
 - **`/auth/config` has no `serverKeyFingerprintHex` /
   `maruhi server grant` says "The server has no deployment keypair configured"**:
   `SERVER_ENC_KEY_IKM` is unregistered, or the value is not 64 hex characters
-  (a malformed value is treated as unset — this is not a 503).
+  (a malformed value is treated as unset — this is not a 503), or the X-Wing
+  known-answer self-test failed at key load (the worker log says
+  `the X-Wing known-answer self-test failed`; check that the
+  `webcrypto_modern_algorithms` compatibility flag is still set).
   Pipe the output of `openssl rand -hex 32 | tr -d '\n'` into `bunx cf
   workers secrets update SERVER_ENC_KEY_IKM --type secret_text --worker
   maruhi-server` (the server does not trim the value, so a trailing newline
