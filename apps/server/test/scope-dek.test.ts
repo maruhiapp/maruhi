@@ -168,7 +168,7 @@ describe("R(E) — the append path (backfill — §12-6)", () => {
           environmentId: OTHER,
           epoch: 1,
           dek: otherDek,
-          recipient: { userId: DEV, encPubHex: "ee".repeat(32) },
+          recipient: { userId: DEV, encPubHex: identityOf(OWNER).encPubHex },
           signer: identityOf(OWNER),
         }),
       ],
@@ -254,7 +254,7 @@ describe("expectedWrapRecipientCount — the single definition of R(E) (CRYPTO_S
           fp,
           {
             serverKeyFingerprintHex: fp,
-            serverEncPubHex: "44".repeat(32),
+            serverEncPubHex: "44".repeat(1216),
             grantSeq: 1,
             scopeEnvironmentIds: [testEnvironmentId("env-prod")],
             leasePolicy: [],
@@ -265,7 +265,7 @@ describe("expectedWrapRecipientCount — the single definition of R(E) (CRYPTO_S
       checkpoints: new Map(),
       approvalPolicy: null,
       pendingProposals: new Map(),
-      namedServerKeys: new Map([["44".repeat(32), fp]]),
+      namedServerKeys: new Map([["44".repeat(1216), fp]]),
       headSeq: 1,
       headHashHex: "00".repeat(32),
     };

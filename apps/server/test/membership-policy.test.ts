@@ -88,7 +88,7 @@ describe("admission policy (§6.4 size limits)", () => {
         userId: testUserId("u".repeat(600_000)),
         keyFingerprintHex: testKeyFingerprintHex("ab".repeat(16)),
       },
-      payload: { encPubHex: "cd".repeat(32), sigPubHex: "ef".repeat(32) },
+      payload: { encPubHex: "cd".repeat(1216), sigPubHex: "ef".repeat(32) },
       timestampMs: 1754006400000,
       signatureHex: "12".repeat(64),
     };

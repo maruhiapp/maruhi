@@ -1233,7 +1233,7 @@ describe("GET /auth/config's server-key public surface (AUTH_SPEC §4 / CRYPTO_S
     });
     expect(response.status).toBe(200);
     const body = (await response.json()) as Record<string, string>;
-    expect(body["serverEncPubHex"]).toMatch(/^[0-9a-f]{64}$/);
+    expect(body["serverEncPubHex"]).toMatch(/^[0-9a-f]{2432}$/);
     expect(body["serverKeyFingerprintHex"]).toMatch(/^[0-9a-f]{32}$/);
     const pub = decodeHex(body["serverEncPubHex"] ?? "");
     if (pub === null) throw new Error("serverEncPubHex is not hex");

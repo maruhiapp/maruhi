@@ -675,7 +675,7 @@ describe("recipient-key consistency (AUTH_SPEC §12-6 — the B1a addendum)", ()
       op: "add_member",
       payload: {
         targetUserId: MEMBER,
-        encPubHex: "11".repeat(32),
+        encPubHex: "11".repeat(1216),
         sigPubHex: "22".repeat(32),
         role: "member",
         scopeKind: "all",

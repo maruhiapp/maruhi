@@ -78,7 +78,7 @@ describe("chain append (§11-4)", () => {
     const send = sendJson("POST", `${BASE}/projects`, bearer(token(OWNER)));
     await expectStrictReject(send, {
       orgId: "org-strict-0001",
-      entry: unsignedEntry("genesis", { encPubHex: "cd".repeat(32), sigPubHex: "ef".repeat(32) }),
+      entry: unsignedEntry("genesis", { encPubHex: "cd".repeat(1216), sigPubHex: "ef".repeat(32) }),
     });
   });
 
@@ -373,8 +373,8 @@ describe("DEK wrap registration (§12-6)", () => {
       epoch: 1,
       recipientClass: "member",
       recipientUserId: OWNER,
-      recipientEncPubHex: "ab".repeat(32),
-      encHex: "cd".repeat(32),
+      recipientEncPubHex: "ab".repeat(1216),
+      encHex: "cd".repeat(1120),
       ciphertextHex: "ef".repeat(48),
       signatureHex: "00".repeat(64),
     };
@@ -428,7 +428,7 @@ describe("lease requests (§14)", () => {
     const send = sendJson("POST", dataUrl(`/environments/${ENV}/lease`), {});
     await expectStrictReject(send, {
       oidcToken: "aa.bb.cc",
-      ephemeralPubHex: "ab".repeat(32),
+      ephemeralPubHex: "ab".repeat(1216),
     });
   });
 });
@@ -452,7 +452,7 @@ describe("invite creation / acceptance (§15-2)", () => {
     const send = sendJson("POST", `${BASE}/invites/accept`, bearer(token(OWNER)));
     await expectStrictReject(send, {
       linkPubHex: "ab".repeat(32),
-      encPubHex: "ab".repeat(32),
+      encPubHex: "ab".repeat(1216),
       sigPubHex: "cd".repeat(32),
       acceptSignatureHex: "00".repeat(64),
       linkSignatureHex: "11".repeat(64),

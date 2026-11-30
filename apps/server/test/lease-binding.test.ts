@@ -189,7 +189,7 @@ function rateLimitedLeaseAttempt(): Promise<Response> {
   return SELF.fetch(`https://maruhi.test/projects/${"ab".repeat(32)}/environments/${ENV}/lease`, {
     method: "POST",
     headers: { ...JSON_HEADERS, "cf-connecting-ip": "198.51.100.9" },
-    body: JSON.stringify({ oidcToken: "aaaa.bbbb.cccc", ephemeralPubHex: "cd".repeat(32) }),
+    body: JSON.stringify({ oidcToken: "aaaa.bbbb.cccc", ephemeralPubHex: "cd".repeat(1216) }),
   });
 }
 

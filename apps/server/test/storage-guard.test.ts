@@ -206,8 +206,8 @@ const dummyWrap = {
   epoch: 1,
   recipientClass: "member" as const,
   recipientUserId: STRANGER,
-  recipientEncPubHex: "ab".repeat(32),
-  encHex: "cd".repeat(32),
+  recipientEncPubHex: "ab".repeat(1216),
+  encHex: "cd".repeat(1120),
   ciphertextHex: "ef".repeat(48),
   signatureHex: "00".repeat(64),
 };
@@ -284,7 +284,7 @@ describe("acceptance-path wiring — a DO at or above the rejection threshold (�
       op: "add_member",
       payload: {
         targetUserId: STRANGER,
-        encPubHex: "ab".repeat(32),
+        encPubHex: "ab".repeat(1216),
         sigPubHex: "cd".repeat(32),
         role: "member",
         scopeKind: "all",
@@ -294,7 +294,7 @@ describe("acceptance-path wiring — a DO at or above the rejection threshold (�
     const grantServer = await signedEntry({
       op: "grant_server",
       payload: {
-        serverEncPubHex: "ab".repeat(32),
+        serverEncPubHex: "ab".repeat(1216),
         serverKeyFingerprintHex: testKeyFingerprintHex("cd".repeat(16)),
         scopeEnvironmentIds: [testEnvironmentId(ENV)],
         leasePolicy: [],
@@ -470,7 +470,7 @@ describe("acceptance-path wiring — a DO at or above the rejection threshold (�
       op: "add_member" as const,
       payload: {
         targetUserId: STRANGER,
-        encPubHex: "ab".repeat(32),
+        encPubHex: "ab".repeat(1216),
         sigPubHex: "cd".repeat(32),
         role: "member" as const,
         scopeKind: "all" as const,
@@ -494,7 +494,7 @@ describe("acceptance-path wiring — a DO at or above the rejection threshold (�
         inner: {
           op: "grant_server",
           payload: {
-            serverEncPubHex: "ab".repeat(32),
+            serverEncPubHex: "ab".repeat(1216),
             serverKeyFingerprintHex: testKeyFingerprintHex("cd".repeat(16)),
             scopeEnvironmentIds: [],
             leasePolicy: [],
@@ -651,7 +651,7 @@ describe("acceptance-path wiring — a DO at or above the rejection threshold (�
                   epoch: 7,
                   recipientClass: "member",
                   recipientUserId: STRANGER,
-                  recipientEncPubHex: "ab".repeat(32),
+                  recipientEncPubHex: "ab".repeat(1216),
                 },
               ],
               cache,
@@ -717,7 +717,7 @@ describe("acceptance-path wiring — a DO at or above the rejection threshold (�
 });
 
 describe("sealed value proposals (§12-8 / §14-5 — the mint is a growth surface, the closing paths are bounded)", () => {
-  const ephemeralPubHex = "ab".repeat(32);
+  const ephemeralPubHex = "ab".repeat(1216);
   const writers = [OWNER, MEMBER].map((userId) => ({
     userId,
     encPubHex: vectorKeyOf(userId).enc_pub_hex,
@@ -734,7 +734,7 @@ describe("sealed value proposals (§12-8 / §14-5 — the mint is a growth surfa
         wraps: writers.map((writer) => ({
           recipientUserId: writer.userId,
           recipientEncPubHex: writer.encPubHex,
-          encHex: "cd".repeat(32),
+          encHex: "cd".repeat(1120),
           ciphertextHex: "ef".repeat(48),
         })),
       },

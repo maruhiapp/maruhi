@@ -36,7 +36,7 @@ import { queryProjectDo } from "./support/project-do.ts";
 
 registerDataScenario();
 
-const SERVER_ENC_PUB_HEX = "5a".repeat(32);
+const SERVER_ENC_PUB_HEX = "5a".repeat(1216);
 
 async function serverFingerprintHex(encPubHex = SERVER_ENC_PUB_HEX): Promise<KeyFingerprintHex> {
   const fp = await computeServerKeyFingerprint(hexBytes(encPubHex));
@@ -178,7 +178,7 @@ describe("recipient class server (AUTH_SPEC §12-6 / CRYPTO_SPEC §9)", () => {
       epoch: 1,
       dek: dek1,
       fpHex,
-      encPubHex: "6b".repeat(32),
+      encPubHex: "6b".repeat(1216),
     });
     const response = await requestJson("POST", `/environments/${ENV}/deks`, token(OWNER), {
       deks: [wrap],
@@ -480,16 +480,16 @@ describe("expectedWrapRecipientCount", () => {
     const state: ChainState = {
       members: new Map([memberOf("user-1", "11", "21"), memberOf(collidingFp, "12", "22")]),
       serverGrants: new Map([
-        grantOf(collidingFp, ["env-a"], "44".repeat(32)),
-        grantOf(otherFp, ["env-a", "env-b"], "45".repeat(32)),
+        grantOf(collidingFp, ["env-a"], "44".repeat(1216)),
+        grantOf(otherFp, ["env-a", "env-b"], "45".repeat(1216)),
       ]),
       environments: new Map(),
       checkpoints: new Map(),
       approvalPolicy: null,
       pendingProposals: new Map(),
       namedServerKeys: new Map([
-        ["44".repeat(32), testKeyFingerprintHex(collidingFp)],
-        ["45".repeat(32), testKeyFingerprintHex(otherFp)],
+        ["44".repeat(1216), testKeyFingerprintHex(collidingFp)],
+        ["45".repeat(1216), testKeyFingerprintHex(otherFp)],
       ]),
       headSeq: 1,
       headHashHex: "00".repeat(32),

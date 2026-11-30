@@ -7,6 +7,7 @@ import { deriveReportedView } from "../../src/dashboard/chain-view.ts";
 import type { ChainEntry } from "../../src/dashboard/types.ts";
 
 const HEX64 = "12".repeat(32);
+const ENC_PUB = "12".repeat(1216);
 const SIG = "34".repeat(64);
 const FP = testKeyFingerprintHex("56".repeat(16));
 
@@ -34,7 +35,7 @@ function base(): {
 const genesis: ChainEntry = {
   ...base(),
   op: "genesis",
-  payload: { encPubHex: HEX64, sigPubHex: HEX64 },
+  payload: { encPubHex: ENC_PUB, sigPubHex: HEX64 },
 };
 
 function addMember(userId: string, role: "owner" | "admin" | "member" | "reader"): ChainEntry {
@@ -43,7 +44,7 @@ function addMember(userId: string, role: "owner" | "admin" | "member" | "reader"
     op: "add_member",
     payload: {
       targetUserId: testUserId(userId),
-      encPubHex: HEX64,
+      encPubHex: ENC_PUB,
       sigPubHex: HEX64,
       role,
       scopeKind: "all",
@@ -75,7 +76,7 @@ describe("deriveReportedView", () => {
         devices: [
           {
             keyFingerprintHex: FP,
-            encPubHex: HEX64,
+            encPubHex: ENC_PUB,
             sigPubHex: HEX64,
             roleCap: "owner",
             scopeKind: "all",
@@ -156,7 +157,7 @@ describe("deriveReportedView", () => {
       ...base(),
       op: "grant_server",
       payload: {
-        serverEncPubHex: HEX64,
+        serverEncPubHex: ENC_PUB,
         serverKeyFingerprintHex: FP,
         scopeEnvironmentIds: [testEnvironmentId("production")],
         leasePolicy: [],
@@ -363,7 +364,7 @@ describe("deriveReportedView — four-eyes policy and pending proposals (K6)", (
       op: "add_member",
       payload: {
         targetUserId: testUserId("user_b"),
-        encPubHex: "cd".repeat(32),
+        encPubHex: "cd".repeat(1216),
         sigPubHex: "ef".repeat(32),
         role: "owner",
         scopeKind: "all",
@@ -518,9 +519,9 @@ describe("deriveReportedView — four-eyes policy and pending proposals (K6)", (
 const FP_D2 = "d2".repeat(16);
 const FP_D3 = "d3".repeat(16);
 const FP_R = "0e".repeat(16);
-const KEYS_D2 = { encPubHex: "a2".repeat(32), sigPubHex: "b2".repeat(32) };
-const KEYS_D3 = { encPubHex: "a3".repeat(32), sigPubHex: "b3".repeat(32) };
-const KEYS_R = { encPubHex: "ae".repeat(32), sigPubHex: "be".repeat(32) };
+const KEYS_D2 = { encPubHex: "a2".repeat(1216), sigPubHex: "b2".repeat(32) };
+const KEYS_D3 = { encPubHex: "a3".repeat(1216), sigPubHex: "b3".repeat(32) };
+const KEYS_R = { encPubHex: "ae".repeat(1216), sigPubHex: "be".repeat(32) };
 
 function addDevice(
   userId: string,
@@ -656,7 +657,7 @@ describe("deriveReportedView — device keys (DK K5)", () => {
     const view = deriveReportedView([
       genesis,
       addDevice("user_ghost", FP_D2, KEYS_D2),
-      addDevice("user_owner", FP, { encPubHex: HEX64, sigPubHex: "b9".repeat(32) }),
+      addDevice("user_owner", FP, { encPubHex: ENC_PUB, sigPubHex: "b9".repeat(32) }),
     ]);
     expect(view.members).toHaveLength(1);
     expect(reportedDeviceCount(view.members[0]!)).toBe(1);
@@ -694,7 +695,7 @@ describe("deriveReportedView — device keys (DK K5)", () => {
     expect(owner?.unresolvedRevocations).toBe(0);
     expect(reportedDeviceCount(owner!)).toBe(3);
     expect(owner?.devices.map((d) => [d.encPubHex, d.roleCap, d.addedSeq])).toEqual([
-      [HEX64, "owner", genesis.seq],
+      [ENC_PUB, "owner", genesis.seq],
       [KEYS_R.encPubHex, "owner", addR.seq],
       [KEYS_D2.encPubHex, "member", readdD2.seq],
     ]);
@@ -704,7 +705,7 @@ describe("deriveReportedView — device keys (DK K5)", () => {
   });
 
   it("never binds a revoked device's fingerprint to another device, and keeps the arithmetic sound under a duplicate-FP report (K5-13)", () => {
-    const KEYS_A1 = { encPubHex: "a1".repeat(32), sigPubHex: "b1".repeat(32) };
+    const KEYS_A1 = { encPubHex: "a1".repeat(1216), sigPubHex: "b1".repeat(32) };
     const owner: ChainEntry = {
       ...base(),
       op: "add_member",
@@ -762,8 +763,8 @@ describe("deriveReportedView — device keys (DK K5)", () => {
   });
 
   it("never lets one member hold the same fingerprint twice across a re-tenure (K5-15)", () => {
-    const KEYS_B1 = { encPubHex: "c1".repeat(32), sigPubHex: "d1".repeat(32) };
-    const KEYS_B2 = { encPubHex: "c2".repeat(32), sigPubHex: "d2".repeat(32) };
+    const KEYS_B1 = { encPubHex: "c1".repeat(1216), sigPubHex: "d1".repeat(32) };
+    const KEYS_B2 = { encPubHex: "c2".repeat(1216), sigPubHex: "d2".repeat(32) };
     const FP_X = "ee".repeat(16);
     const memberWith = (keys: { encPubHex: string; sigPubHex: string }): ChainEntry => ({
       ...base(),
@@ -857,7 +858,7 @@ describe("deriveReportedView — device keys (DK K5)", () => {
       {
         ...base(),
         op: "add_member",
-        payload: { targetUserId: 42, role: "member", encPubHex: HEX64, sigPubHex: HEX64 },
+        payload: { targetUserId: 42, role: "member", encPubHex: ENC_PUB, sigPubHex: HEX64 },
       },
     ];
     const view = deriveReportedView([genesis, ...(malformed as unknown[] as ChainEntry[])]);
@@ -872,7 +873,7 @@ describe("deriveReportedView — device keys (DK K5)", () => {
       payload: {
         targetUserId: testUserId("user_b"),
         role: "member",
-        encPubHex: "ab".repeat(32),
+        encPubHex: "ab".repeat(1216),
         sigPubHex: "cd".repeat(64),
         scopeKind: "listed",
         scopeEnvironmentIds: "env-1",
@@ -895,7 +896,7 @@ describe("deriveReportedView — device keys (DK K5)", () => {
     expect(devicesOf(before, "user_a")?.devices).toEqual([
       {
         keyFingerprintHex: null,
-        encPubHex: HEX64,
+        encPubHex: ENC_PUB,
         sigPubHex: HEX64,
         roleCap: "owner",
         scopeKind: "all",
@@ -1045,7 +1046,7 @@ function addListedMember(
     op: "add_member",
     payload: {
       targetUserId: testUserId(userId),
-      encPubHex: HEX64,
+      encPubHex: ENC_PUB,
       sigPubHex: HEX64,
       role,
       scopeKind: "listed",
@@ -1059,7 +1060,7 @@ function grantServer(fp: string, scopeEnvironmentIds: string[]): ChainEntry {
     ...base(),
     op: "grant_server",
     payload: {
-      serverEncPubHex: HEX64,
+      serverEncPubHex: ENC_PUB,
       serverKeyFingerprintHex: testKeyFingerprintHex(fp),
       scopeEnvironmentIds: scopeEnvironmentIds.map(testEnvironmentId),
       leasePolicy: [],

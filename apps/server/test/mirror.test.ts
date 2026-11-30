@@ -1017,7 +1017,7 @@ describe("mirrors (AUTH_SPEC §11-7)", () => {
                     {
                       recipientUserId: OWNER,
                       recipientEncPubHex: vectorKeyOf(OWNER).enc_pub_hex,
-                      encHex: "ab".repeat(32),
+                      encHex: "ab".repeat(1120),
                       ciphertextHex: "cd".repeat(48),
                     },
                   ],

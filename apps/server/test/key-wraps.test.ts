@@ -1,4 +1,5 @@
-import { testProjectId } from "@maruhi/test-kit";
+import { computeHandoffRequestId } from "@maruhi/crypto";
+import { hexBytes, testProjectId } from "@maruhi/test-kit";
 import { env, SELF } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
@@ -22,9 +23,9 @@ beforeEach(async () => {
 });
 
 const WRAP = { suite: "maruhi/v2", nonceHex: "0f".repeat(12), ciphertextHex: "ab".repeat(64) };
-const ENC_PUB = "11".repeat(32);
+const ENC_PUB = "11".repeat(1216);
 const FP = "22".repeat(16);
-const HPKE_ENC = "33".repeat(32);
+const HPKE_ENC = "33".repeat(1120);
 const SHARE_CT = "44".repeat(48);
 
 const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -89,6 +90,13 @@ async function auditCount(event: string): Promise<number> {
 }
 
 const requestIdOf = (seed: number) => seed.toString(16).padStart(2, "0").repeat(32);
+
+async function handoffOf(seed: number): Promise<{ requestId: string; ephemeralPubHex: string }> {
+  const ephemeralPubHex = seed.toString(16).padStart(2, "0").repeat(1216);
+  const requestId = await computeHandoffRequestId(hexBytes(ephemeralPubHex));
+  if (!requestId.ok) throw new Error("handoff request id");
+  return { requestId: requestId.value, ephemeralPubHex };
+}
 
 async function guardianFixture() {
   const a = await cliToken(701);
@@ -398,12 +406,13 @@ describe("handoff (class H — §13-7)", () => {
   it("runs the guardian approval flow end to end with uniform 404 for strangers (the ward has no approval role — DK K4)", async () => {
     const { a, b, aId, groupId } = await guardianFixture();
     const stranger = await cliToken(704);
-    const requestId = requestIdOf(0xa1);
+    const request = await handoffOf(0xa1);
+    const { requestId } = request;
 
-    const created = await post("/auth/handoff", a, { requestId });
+    const created = await post("/auth/handoff", a, request);
     expect(created.status).toBe(200);
     expect(typeof (await json(created))["expiresAtMs"]).toBe("number");
-    const duplicate = await post("/auth/handoff", a, { requestId });
+    const duplicate = await post("/auth/handoff", a, request);
     expect(duplicate.status).toBe(409);
     expect((await json(duplicate))["reason"]).toBe("request-exists");
 
@@ -413,8 +422,11 @@ describe("handoff (class H — §13-7)", () => {
     expect(byWard.roles).toEqual([]);
     expect(byWard.wardUserId).toBe(aId);
     expect(byWard.wardLogin).toBe("user701");
-    const byGuardian = await json<{ roles: unknown[] }>(await get(`/auth/handoff/${requestId}`, b));
+    const byGuardian = await json<{ roles: unknown[]; ephemeralPubHex: string }>(
+      await get(`/auth/handoff/${requestId}`, b),
+    );
     expect(byGuardian.roles).toEqual([{ groupId, mode: "all", shareIndex: 1 }]);
+    expect(byGuardian.ephemeralPubHex).toBe(request.ephemeralPubHex);
     expect((await get(`/auth/handoff/${requestId}`, stranger)).status).toBe(404);
     expect((await get(`/auth/handoff/${requestIdOf(0xa2)}`, a)).status).toBe(404);
 
@@ -466,14 +478,26 @@ describe("handoff (class H — §13-7)", () => {
     expect((await get(`/auth/handoff/${requestId}`, b)).status).toBe(404);
   });
 
+  it("refuses a request whose id is not the digest of its E.pub with 422, consuming no window (§13-7)", async () => {
+    const a = await cliToken(731);
+    const request = await handoffOf(0xc1);
+    const other = await handoffOf(0xc2);
+    const mismatched = await post("/auth/handoff", a, {
+      requestId: request.requestId,
+      ephemeralPubHex: other.ephemeralPubHex,
+    });
+    expect(mismatched.status).toBe(422);
+    expect((await json(mismatched))["reason"]).toBe("request-id-mismatch");
+    expect(await auditCount("auth.key_handoff_requested")).toBe(0);
+    expect((await post("/auth/handoff", a, request)).status).toBe(200);
+  });
+
   it("rate-limits request creation per ward (§13-8: 5 / h) and rejects the excess with 429", async () => {
     const a = await cliToken(741);
     for (let i = 0; i < HANDOFF_REQUEST_LIMIT; i += 1) {
-      expect((await post("/auth/handoff", a, { requestId: requestIdOf(0x10 + i) })).status).toBe(
-        200,
-      );
+      expect((await post("/auth/handoff", a, await handoffOf(0x10 + i))).status).toBe(200);
     }
-    const limited = await post("/auth/handoff", a, { requestId: requestIdOf(0x20) });
+    const limited = await post("/auth/handoff", a, await handoffOf(0x20));
     expect(limited.status).toBe(429);
     expect((await json(limited))["window"]).toBe("handoff-request");
     expect(await auditCount("auth.key_handoff_requested")).toBe(HANDOFF_REQUEST_LIMIT);
@@ -481,8 +505,9 @@ describe("handoff (class H — §13-7)", () => {
 
   it("treats an expired request as absent (§13-8: TTL 15 minutes)", async () => {
     const a = await cliToken(751);
-    const requestId = requestIdOf(0xb1);
-    expect((await post("/auth/handoff", a, { requestId })).status).toBe(200);
+    const request = await handoffOf(0xb1);
+    const { requestId } = request;
+    expect((await post("/auth/handoff", a, request)).status).toBe(200);
     await env.DB.prepare("UPDATE key_handoff_requests SET expires_at = ?")
       .bind(Date.now() - 1000)
       .run();

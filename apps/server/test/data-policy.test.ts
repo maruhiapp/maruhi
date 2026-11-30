@@ -26,6 +26,7 @@ import {
   MAX_PROJECT_DEK_WRAP_ROWS,
   MAX_VARIABLE_ROWS_PER_ENVIRONMENT,
 } from "../src/policy.ts";
+import { checkWrapRequestCount } from "../src/dek-wraps.ts";
 import { wrapRowsExceeded } from "../src/quotas.ts";
 import { identityOf, vectorKeyOf, wrapDekForAll } from "./support/data-crypto.ts";
 import {
@@ -202,26 +203,28 @@ describe("quantity policy (the rest of §12-8: environment / variable / wrap cou
     });
   });
 
-  it("caps DEK wraps per request (422 dek-wraps-per-request)", async () => {
+  it("caps DEK wraps per request (422 dek-wraps-per-request; at maruhi/v2 sizes the body cap answers 413 first)", async () => {
+    expect(checkWrapRequestCount(MAX_DEK_WRAPS_PER_REQUEST)).toBeNull();
+    expect(checkWrapRequestCount(MAX_DEK_WRAPS_PER_REQUEST + 1)).toEqual({
+      kind: "limit-exceeded",
+      resource: "dek-wraps-per-request",
+      limit: MAX_DEK_WRAPS_PER_REQUEST,
+    });
     await createEnvironmentOk(fixture, ENV, "App");
     const deks = Array.from({ length: MAX_DEK_WRAPS_PER_REQUEST + 1 }, (_v, index) => ({
       suite: "maruhi/v2",
       epoch: 1,
       recipientClass: "member" as const,
       recipientUserId: `u${index}`,
-      recipientEncPubHex: "ab".repeat(32),
-      encHex: "cd".repeat(32),
+      recipientEncPubHex: "ab".repeat(1216),
+      encHex: "cd".repeat(1120),
       ciphertextHex: "ef".repeat(48),
       signatureHex: "00".repeat(64),
     }));
     const response = await requestJson("POST", `/environments/${ENV}/deks`, token(MEMBER), {
       deks,
     });
-    expect(response.status).toBe(422);
-    await expect(response.json()).resolves.toMatchObject({
-      resource: "dek-wraps-per-request",
-      limit: MAX_DEK_WRAPS_PER_REQUEST,
-    });
+    expect(response.status).toBe(413);
   });
 
   it("caps cumulative dek-wrap rows across every insertion path (422 §12-8, unit + plumbing)", async () => {
@@ -458,7 +461,7 @@ describe("deriving the error contract from declarations (data-http.ts unwrapData
               kind: "dek-wrap-exists",
               epoch: 2,
               recipientUserId: READER,
-              storedRecipientEncPubHex: "ab".repeat(32),
+              storedRecipientEncPubHex: "ab".repeat(1216),
             }),
             testProjectId(projectId),
             endpoint,
@@ -469,7 +472,7 @@ describe("deriving the error contract from declarations (data-http.ts unwrapData
       expect(error).toMatchObject({
         epoch: 2,
         recipientUserId: READER,
-        storedRecipientEncPubHex: "ab".repeat(32),
+        storedRecipientEncPubHex: "ab".repeat(1216),
       });
     }
   });
@@ -563,7 +566,7 @@ describe("deriving the error contract from declarations (data-http.ts unwrapData
       kind: "dek-wrap-exists",
       epoch: 2,
       recipientUserId: READER,
-      storedRecipientEncPubHex: "ab".repeat(32),
+      storedRecipientEncPubHex: "ab".repeat(1216),
     },
     "dek-wrap-not-found": { kind: "dek-wrap-not-found", epoch: 2, recipientUserId: READER },
     "rotation-flag-not-found": {

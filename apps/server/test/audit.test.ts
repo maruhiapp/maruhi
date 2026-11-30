@@ -267,7 +267,7 @@ describe("chain mirror (§3.4)", () => {
   });
 
   it("mirrors grant_server / revoke_server with the server key fingerprint (the §4.1 Q6 input)", async () => {
-    const serverEncPubHex = "ab".repeat(32);
+    const serverEncPubHex = "ab".repeat(1216);
     const fpResult = await computeServerKeyFingerprint(hexBytes(serverEncPubHex));
     if (!fpResult.ok) throw new Error("fingerprint failed");
     const serverKeyFingerprintHex = testKeyFingerprintHex(encodeHex(fpResult.value));
