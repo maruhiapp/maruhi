@@ -220,10 +220,13 @@ jobs:
           bun install --frozen-lockfile
           (cd packages/crypto/test-vectors/tools && bun install --frozen-lockfile)
 
-      - name: Install apt packages (pyca for 7c)
-        run: >-
-          sudo apt-get update -qq &&
-          sudo apt-get install -y --no-install-recommends python3-cryptography
+      - name: Install pinned pyca/cryptography for 7c (ML-KEM support)
+        run: |
+          set -euo pipefail
+          python3 -m venv "${RUNNER_TEMP}/vecgen"
+          "${RUNNER_TEMP}/vecgen/bin/pip" install --quiet --require-hashes --only-binary=:all: \
+            -r packages/crypto/test-vectors/tools/requirements.txt
+          echo "${RUNNER_TEMP}/vecgen/bin" >> "${GITHUB_PATH}"
       - name: 7b. Crypto vectors cross-check (independent reference verifier)
         working-directory: packages/crypto/test-vectors/tools
         run: bun run verify

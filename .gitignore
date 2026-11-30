@@ -37,3 +37,4 @@ apps/web/screenshots/
 # Vitest's artifact directory: browser-mode failure screenshots and any report
 # a local run writes (a byproduct — the suite does not consume them)
 .vitest/
+__pycache__/

@@ -8,6 +8,8 @@ All keys, IDs, and values are deterministic dummies (pattern byte strings); no r
 | File | Target | How the expected values are computed (reference tool) |
 |---|---|---|
 | `hpke/rfc9180-base-x25519-hkdfsha256-aes256gcm.json` | HPKE layer (official RFC 9180 vectors; the Base-mode extract for this suite) | Extracted from test-vectors.json of IETF cfrg/draft-irtf-cfrg-hpke (see docs/notes/spike-c.md for the extraction and the 4-environment verification history) |
+| `hpke/xwing-draft-connolly-cfrg-xwing-kem-11.json` | The X-Wing KEM (MLKEM768-X25519) on its own: key generation from a 32-byte seed, encapsulation from a fixed eseed, decapsulation (3 cases) | Copied from the test vectors of draft-connolly-cfrg-xwing-kem-11 |
+| `hpke/hpke-pq-draft05-base-mlkem768x25519-hkdfsha256-chacha20poly1305.json` | X-Wing inside HPKE (KEM id 0x647a): the Base-mode key schedule from a fixed ikmE (the KEM half is what maruhi/v2 uses; the AEAD of this published case is ChaCha20-Poly1305, so the AES-256-GCM half stays pinned by the maruhi vectors) | Copied from appendix A.5 of draft-ietf-hpke-pq-05 |
 | `encoding.json` | §2.1 length-prefixed encoding | Python 3 standard library (`tools/generate_reference.py`) |
 | `variable-encryption.json` | §4 variable-value AES-256-GCM + AAD | pyca/cryptography (same as above) |
 | `chain-entries.json` | §6 chain-entry normalization + Ed25519 signatures + hash chaining (**fully regenerated** at 2026-09-14 ES + PF1 — the canonical chain is 24 entries; convention 27. At 2026-09-20 DK, `add_device` / `revoke_device` were **appended** as the derived chain device-ops [seq 25-37] — the canonical chain and existing sections unchanged; convention 28. At 2026-10-07 `delete_environment` was **appended** the same way — valid appends, the derived chains environment-deleted / environment-deleted-granted, and negatives; convention 31. Also at 2026-10-07 the derived chains proposal-grant-server-applied / proposal-revoke-server-applied were **appended** — existing entries unchanged; convention 32. At 2026-10-25 key uniqueness **retired** the derived chain server-key-member-sock and its two negatives and **appended** its own cases — the canonical chain and every other entry unchanged; convention 34) | pyca/cryptography (same as above) |
@@ -32,12 +34,12 @@ All keys, IDs, and values are deterministic dummies (pattern byte strings); no r
 
 Expected values are computed on **an implementation stack different from** the one under test (WebCrypto + panva `hpke`):
 
-- `tools/generate_reference.py` — Python 3.11 + pyca/cryptography. Generates encoding / variable-encryption / chain-entries / recovery-wrap (the invite files invite-accept-signature / invite-link come from the same tool)
-- `tools/generate-dek-wrap.mjs` — hpke-js (@hpke/core 1.9.0 + @hpke/dhkem-x25519 1.8.0). Generates dek-wrap. Since panva hpke deliberately offers no way to derandomize Seal (docs/notes/spike-c.md), fixing the Seal direction uses hpke-js, which accepts an injected ekm. spike-c already verified that hpke-js itself matches the official RFC 9180 vectors including the Seal direction
+- `tools/generate_reference.py` — Python 3.11+ + pyca/cryptography (ML-KEM support is required for the X-Wing public keys; the version CI uses is hash-pinned in `tools/requirements.txt`). Generates encoding / variable-encryption / chain-entries / recovery-wrap (the invite files invite-accept-signature / invite-link come from the same tool)
+- `tools/generate-dek-wrap.mjs` — hpke-js (@hpke/core 1.9.0 + @hpke/hybridkem-x-wing 0.7.1). Generates dek-wrap. Every hpke-js Seal of the maruhi/v2 suite injects a 64-byte ekm (the X-Wing encapsulation randomness: ML-KEM's 32 bytes, then X25519's 32 bytes). Since panva hpke deliberately offers no way to derandomize Seal (docs/notes/spike-c.md), fixing the Seal direction uses hpke-js, which accepts an injected ekm. spike-c already verified that hpke-js itself matches the official RFC 9180 vectors including the Seal direction
 - `tools/generate-lease-wrap.mjs` — also hpke-js. Generates lease-wrap. Reads dek-wrap.json and re-wraps the same coordinates and DEK as its `server-basic` to a workload ephemeral key (expresses §9.1's "the server only opens its own wrap and re-wraps" with real data)
 - `tools/generate-sealed-value.mjs` — also hpke-js. Generates sealed-value. Reads dek-wrap.json and seals two dummy proposed values (a primary and a companion of one proposal) to the same recipient device key and coordinates as its `basic` (expresses §5.3's "a sealed value goes to the device key that also receives DEK wraps" with real data)
 - `tools/generate-master-key-wrap.mjs` — also hpke-js + WebCrypto. Generates master-key-wrap. Reads recovery-wrap.json and wraps the same B and user_id as its basic to each recipient of passkey-prf / guardian groups / handoff (guardian approval) (expresses §8's "ledger = the set of per-recipient wraps of the same B" with real data. Since 2026-09-20 DK, B = the reserve-key blob)
-- `tools/verify_reference.mjs` — cross-check verification on yet another implementation stack: verifies encoding / AES-GCM / HKDF / Ed25519 / SHA-256 under WebCrypto (Bun), and dek-wrap via **Open with a KeyPair passed to panva hpke (the library the implementation will adopt)**. Commit only after confirming all PASS
+- `tools/verify_reference.mjs` — cross-check verification on yet another implementation stack: verifies encoding / AES-GCM / HKDF / Ed25519 / SHA-256 under WebCrypto (Bun), and dek-wrap via **Open with a KeyPair passed to panva hpke (the library the implementation will adopt)**, with the X-Wing KEM from `@panva/hpke-noble` 1.1.8 (a third X-Wing implementation, besides hpke-js and the implementation under test). It also checks both X-Wing KAT files under `hpke/` against hpke-js and `@panva/hpke-noble`. Commit only after confirming all PASS
 
 Regeneration and re-verification (run in the `tools/` directory):
 
@@ -60,11 +62,13 @@ bun run delta -- --base origin/main   # vector-delta.mjs: the review summary of 
   is empty after generate → `oxfmt` (byte-exact reproduction). Do not mix
   environment-derived diffs with spec-change-derived diffs. CI step 7c checks
   this on every run (`regen-check`, formatting ignored)
-- On environments where the system pyca/cryptography is broken (e.g.
-  `pyo3_runtime.PanicException` from a missing `_cffi_backend`), use a venv:
-  `python3 -m venv /tmp/vecgen && /tmp/vecgen/bin/pip install cryptography` →
-  `/tmp/vecgen/bin/python generate_reference.py` (the output is
-  version-independent — everything is deterministic keys, nonces, and ekm)
+- When the system pyca/cryptography is broken (e.g.
+  `pyo3_runtime.PanicException` from a missing `_cffi_backend`) or too old to
+  have ML-KEM, use a venv with the pinned set:
+  `python3 -m venv /tmp/vecgen && /tmp/vecgen/bin/pip install --require-hashes -r requirements.txt`,
+  then put `/tmp/vecgen/bin` first on `PATH` for `bun run generate` (the
+  output does not depend on the version once ML-KEM is there — everything is
+  deterministic keys, nonces, and ekm)
 
 `tools/` is a throwaway reference tool, not product code. Product code (`packages/crypto/src`) must not import it.
 
@@ -72,7 +76,7 @@ bun run delta -- --base origin/main   # vector-delta.mjs: the review summary of 
 
 Two CI steps support the owner's review of a PR that touches `packages/crypto`. **Neither approves anything**; they make the review smaller and its blind spots visible.
 
-- **7c — regeneration check** (`tools/regen-check.mjs`, every run): runs `bun run generate` in a scratch copy of this directory and fails when a committed vector file differs from the regenerated one, formatting ignored (both sides parsed as JSON; key order counts). So the committed vectors are exactly what the generator in the same PR produces: reviewing the generator diff plus the vector delta below covers the vector files. CI takes pyca/cryptography from the Ubuntu archive (`python3-cryptography`, installed with zsh); the output does not depend on its version (see above).
+- **7c — regeneration check** (`tools/regen-check.mjs`, every run): runs `bun run generate` in a scratch copy of this directory and fails when a committed vector file differs from the regenerated one, formatting ignored (both sides parsed as JSON; key order counts). So the committed vectors are exactly what the generator in the same PR produces: reviewing the generator diff plus the vector delta below covers the vector files. CI installs pyca/cryptography into a venv from `tools/requirements.txt` (exact versions with hashes, wheels only), because the Ubuntu archive build has no ML-KEM; the output does not depend on its version (see above).
 - **7d — vector-delta summary** (`tools/vector-delta.mjs`, pull requests only): compares `packages/crypto` at the merge-base with the PR head and writes a report to the job summary. Locally: `bun run delta -- --base origin/main` (or `--base <rev> --head <rev>`). Unit tests: `tools/vector-delta.test.mjs` (root `bun run test`).
 
 The report lists:
