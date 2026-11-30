@@ -150,7 +150,7 @@ async function runInProject<A>(
               makeAuditStore(state.storage.sql, { maxHeadExtensionChunks: headChunks }),
             ),
       Layer.succeed(StorageMeter, meter),
-      Layer.sync(ServerKey, () => makeServerKey(Redacted.make(env.SERVER_ENC_KEY_IKM ?? ""))),
+      Layer.sync(ServerKey, () => makeServerKey(Redacted.make(env.SERVER_ENC_KEY_SEED ?? ""))),
       ServerLoggerLive,
     );
     const run: Runner = (program) => Effect.runPromiseExit(program.pipe(Effect.provide(layers)));

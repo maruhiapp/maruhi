@@ -80,7 +80,7 @@ async function buildServices(env: Env): Promise<Context.Context<RequestServices>
         Context.get(dbServices, OpsRepo),
       ),
     ),
-    Context.add(ServerKey, makeServerKey(secrets.serverEncKeyIkm)),
+    Context.add(ServerKey, makeServerKey(secrets.serverEncKeySeed)),
     Context.add(OidcVerifier, makeOidcVerifier()),
     Context.add(SessionService, makeSessionService(Context.get(dbServices, SessionRepo))),
     Context.add(TokenService, makeTokenService(Context.get(dbServices, TokenRepo))),

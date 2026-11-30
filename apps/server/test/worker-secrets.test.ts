@@ -6,7 +6,7 @@ import { readWorkerSecrets, WorkerSecrets } from "../src/worker-env.ts";
 
 const RAW_GITHUB_CLIENT_ID = env.GITHUB_CLIENT_ID;
 const RAW_GITHUB_CLIENT_SECRET = env.GITHUB_CLIENT_SECRET;
-const RAW_IKM = env.SERVER_ENC_KEY_IKM ?? "";
+const RAW_SEED = env.SERVER_ENC_KEY_SEED ?? "";
 const RAW_OPS_ALERT_WEBHOOK_URL = env.OPS_ALERT_WEBHOOK_URL ?? "";
 
 function storeOf(value: string): SecretsStoreSecret {
@@ -37,17 +37,17 @@ describe("readWorkerSecrets (the env-reading boundary for secrets)", () => {
 
   it("wraps each secret in a labeled Redacted that unwraps to the env value", async () => {
     expect(RAW_GITHUB_CLIENT_SECRET).not.toBe("");
-    expect(RAW_IKM).not.toBe("");
+    expect(RAW_SEED).not.toBe("");
     expect(RAW_OPS_ALERT_WEBHOOK_URL).not.toBe("");
     const secrets = await Effect.runPromise(readWorkerSecrets(env));
     expect(secrets.githubClientId).toBe(RAW_GITHUB_CLIENT_ID);
     expect(secrets.githubClientSecret?.label).toBe("GITHUB_CLIENT_SECRET");
-    expect(secrets.serverEncKeyIkm?.label).toBe("SERVER_ENC_KEY_IKM");
+    expect(secrets.serverEncKeySeed?.label).toBe("SERVER_ENC_KEY_SEED");
     expect(secrets.opsAlertWebhookUrl?.label).toBe("OPS_ALERT_WEBHOOK_URL");
     expect(secrets.githubClientSecret && Redacted.value(secrets.githubClientSecret)).toBe(
       RAW_GITHUB_CLIENT_SECRET,
     );
-    expect(secrets.serverEncKeyIkm && Redacted.value(secrets.serverEncKeyIkm)).toBe(RAW_IKM);
+    expect(secrets.serverEncKeySeed && Redacted.value(secrets.serverEncKeySeed)).toBe(RAW_SEED);
     expect(secrets.opsAlertWebhookUrl && Redacted.value(secrets.opsAlertWebhookUrl)).toBe(
       RAW_OPS_ALERT_WEBHOOK_URL,
     );
@@ -58,18 +58,18 @@ describe("readWorkerSecrets (the env-reading boundary for secrets)", () => {
     const values = [
       secrets,
       secrets.githubClientSecret,
-      secrets.serverEncKeyIkm,
+      secrets.serverEncKeySeed,
       secrets.opsAlertWebhookUrl,
     ];
     for (const rendered of values.flatMap(renderings)) {
       expect(rendered).not.toContain(RAW_GITHUB_CLIENT_SECRET);
-      expect(rendered).not.toContain(RAW_IKM);
+      expect(rendered).not.toContain(RAW_SEED);
       expect(rendered).not.toContain(RAW_OPS_ALERT_WEBHOOK_URL);
     }
     expect(String(secrets.githubClientSecret)).toBe("<redacted:GITHUB_CLIENT_SECRET>");
     expect(String(secrets.opsAlertWebhookUrl)).toBe("<redacted:OPS_ALERT_WEBHOOK_URL>");
     expect(JSON.stringify(secrets)).toBe(
-      `{"githubClientId":${JSON.stringify(RAW_GITHUB_CLIENT_ID)},"githubClientSecret":"<redacted:GITHUB_CLIENT_SECRET>","serverEncKeyIkm":"<redacted:SERVER_ENC_KEY_IKM>","opsAlertWebhookUrl":"<redacted:OPS_ALERT_WEBHOOK_URL>"}`,
+      `{"githubClientId":${JSON.stringify(RAW_GITHUB_CLIENT_ID)},"githubClientSecret":"<redacted:GITHUB_CLIENT_SECRET>","serverEncKeySeed":"<redacted:SERVER_ENC_KEY_SEED>","opsAlertWebhookUrl":"<redacted:OPS_ALERT_WEBHOOK_URL>"}`,
     );
   });
 
@@ -94,7 +94,7 @@ describe("readWorkerSecrets (the env-reading boundary for secrets)", () => {
     }
     expect(lines.join("\n")).toContain("<redacted:GITHUB_CLIENT_SECRET>");
     expect(lines.join("\n")).not.toContain(RAW_GITHUB_CLIENT_SECRET);
-    expect(lines.join("\n")).not.toContain(RAW_IKM);
+    expect(lines.join("\n")).not.toContain(RAW_SEED);
     expect(lines.join("\n")).not.toContain(RAW_OPS_ALERT_WEBHOOK_URL);
   });
 
@@ -102,7 +102,7 @@ describe("readWorkerSecrets (the env-reading boundary for secrets)", () => {
     expect(await Effect.runPromise(readWorkerSecrets({}))).toEqual({
       githubClientId: undefined,
       githubClientSecret: undefined,
-      serverEncKeyIkm: undefined,
+      serverEncKeySeed: undefined,
       opsAlertWebhookUrl: undefined,
     });
     expect(
@@ -110,14 +110,14 @@ describe("readWorkerSecrets (the env-reading boundary for secrets)", () => {
         readWorkerSecrets({
           GITHUB_CLIENT_ID: "",
           GITHUB_CLIENT_SECRET: "",
-          SERVER_ENC_KEY_IKM: "",
+          SERVER_ENC_KEY_SEED: "",
           OPS_ALERT_WEBHOOK_URL: "",
         }),
       ),
     ).toEqual({
       githubClientId: undefined,
       githubClientSecret: undefined,
-      serverEncKeyIkm: undefined,
+      serverEncKeySeed: undefined,
       opsAlertWebhookUrl: undefined,
     });
   });
@@ -127,18 +127,18 @@ describe("readWorkerSecrets (the env-reading boundary for secrets)", () => {
       readWorkerSecrets({
         GITHUB_CLIENT_ID: storeOf(RAW_GITHUB_CLIENT_ID),
         GITHUB_CLIENT_SECRET: storeOf(RAW_GITHUB_CLIENT_SECRET),
-        SERVER_ENC_KEY_IKM: storeOf(RAW_IKM),
+        SERVER_ENC_KEY_SEED: storeOf(RAW_SEED),
         OPS_ALERT_WEBHOOK_URL: storeOf(RAW_OPS_ALERT_WEBHOOK_URL),
       }),
     );
     expect(secrets.githubClientId).toBe(RAW_GITHUB_CLIENT_ID);
     expect(secrets.githubClientSecret?.label).toBe("GITHUB_CLIENT_SECRET");
-    expect(secrets.serverEncKeyIkm?.label).toBe("SERVER_ENC_KEY_IKM");
+    expect(secrets.serverEncKeySeed?.label).toBe("SERVER_ENC_KEY_SEED");
     expect(secrets.opsAlertWebhookUrl?.label).toBe("OPS_ALERT_WEBHOOK_URL");
     expect(secrets.githubClientSecret && Redacted.value(secrets.githubClientSecret)).toBe(
       RAW_GITHUB_CLIENT_SECRET,
     );
-    expect(secrets.serverEncKeyIkm && Redacted.value(secrets.serverEncKeyIkm)).toBe(RAW_IKM);
+    expect(secrets.serverEncKeySeed && Redacted.value(secrets.serverEncKeySeed)).toBe(RAW_SEED);
     expect(secrets.opsAlertWebhookUrl && Redacted.value(secrets.opsAlertWebhookUrl)).toBe(
       RAW_OPS_ALERT_WEBHOOK_URL,
     );
@@ -150,14 +150,14 @@ describe("readWorkerSecrets (the env-reading boundary for secrets)", () => {
         readWorkerSecrets({
           GITHUB_CLIENT_ID: FAILING_STORE,
           GITHUB_CLIENT_SECRET: FAILING_STORE,
-          SERVER_ENC_KEY_IKM: FAILING_STORE,
+          SERVER_ENC_KEY_SEED: FAILING_STORE,
           OPS_ALERT_WEBHOOK_URL: FAILING_STORE,
         }),
       ),
     ).toEqual({
       githubClientId: undefined,
       githubClientSecret: undefined,
-      serverEncKeyIkm: undefined,
+      serverEncKeySeed: undefined,
       opsAlertWebhookUrl: undefined,
     });
   });
@@ -167,14 +167,14 @@ describe("readWorkerSecrets (the env-reading boundary for secrets)", () => {
       readWorkerSecrets({
         GITHUB_CLIENT_ID: storeOf(""),
         GITHUB_CLIENT_SECRET: storeOf(""),
-        SERVER_ENC_KEY_IKM: storeOf(""),
+        SERVER_ENC_KEY_SEED: storeOf(""),
         OPS_ALERT_WEBHOOK_URL: storeOf(""),
       }),
     );
     expect(secrets).toEqual({
       githubClientId: undefined,
       githubClientSecret: undefined,
-      serverEncKeyIkm: undefined,
+      serverEncKeySeed: undefined,
       opsAlertWebhookUrl: undefined,
     });
   });

@@ -26,9 +26,9 @@ export async function deploymentKey(): Promise<DeploymentKey> {
   if (cachedKey !== undefined) {
     return cachedKey;
   }
-  const seed = decodeHex(env.SERVER_ENC_KEY_IKM ?? "");
+  const seed = decodeHex(env.SERVER_ENC_KEY_SEED ?? "");
   if (seed === null || seed.length === 0) {
-    throw new Error("SERVER_ENC_KEY_IKM binding is not set to hex");
+    throw new Error("SERVER_ENC_KEY_SEED binding is not set to hex");
   }
   const pair = await importEncryptionPrivateSeed({ seed });
   if (!pair.ok) {

@@ -7,7 +7,7 @@ import type { Env, ProjectChainDO } from "./do/chain-do.ts";
 type SecretName =
   | "GITHUB_CLIENT_ID"
   | "GITHUB_CLIENT_SECRET"
-  | "SERVER_ENC_KEY_IKM"
+  | "SERVER_ENC_KEY_SEED"
   | "OPS_ALERT_WEBHOOK_URL";
 
 export type SecretBindingValue = string | SecretsStoreSecret;
@@ -19,7 +19,7 @@ export class WorkerEnv extends Context.Service<WorkerEnv, WorkerBindings>()("Wor
 interface WorkerSecretsShape {
   readonly githubClientId: string | undefined;
   readonly githubClientSecret: Redacted.Redacted<string> | undefined;
-  readonly serverEncKeyIkm: Redacted.Redacted<string> | undefined;
+  readonly serverEncKeySeed: Redacted.Redacted<string> | undefined;
   readonly opsAlertWebhookUrl: Redacted.Redacted<string> | undefined;
 }
 
@@ -56,7 +56,7 @@ export function readWorkerSecret(
 export function readWorkerSecrets(env: {
   readonly GITHUB_CLIENT_ID?: SecretBindingValue;
   readonly GITHUB_CLIENT_SECRET?: SecretBindingValue;
-  readonly SERVER_ENC_KEY_IKM?: SecretBindingValue;
+  readonly SERVER_ENC_KEY_SEED?: SecretBindingValue;
   readonly OPS_ALERT_WEBHOOK_URL?: SecretBindingValue;
 }): Effect.Effect<WorkerSecretsShape> {
   return Effect.gen(function* () {
@@ -65,12 +65,15 @@ export function readWorkerSecrets(env: {
       env.GITHUB_CLIENT_SECRET,
       "GITHUB_CLIENT_SECRET",
     );
-    const serverEncKeyIkm = yield* readWorkerSecret(env.SERVER_ENC_KEY_IKM, "SERVER_ENC_KEY_IKM");
+    const serverEncKeySeed = yield* readWorkerSecret(
+      env.SERVER_ENC_KEY_SEED,
+      "SERVER_ENC_KEY_SEED",
+    );
     const opsAlertWebhookUrl = yield* readWorkerSecret(
       env.OPS_ALERT_WEBHOOK_URL,
       "OPS_ALERT_WEBHOOK_URL",
     );
-    return { githubClientId, githubClientSecret, serverEncKeyIkm, opsAlertWebhookUrl };
+    return { githubClientId, githubClientSecret, serverEncKeySeed, opsAlertWebhookUrl };
   });
 }
 

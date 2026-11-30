@@ -113,7 +113,7 @@ function zeroize(bytes: Uint8Array): void {
 export function makeServerKeyFromEnv(
   raw: SecretBindingValue | undefined,
 ): Effect.Effect<ServerKeyShape> {
-  return readWorkerSecret(raw, "SERVER_ENC_KEY_IKM").pipe(Effect.map(makeServerKey));
+  return readWorkerSecret(raw, "SERVER_ENC_KEY_SEED").pipe(Effect.map(makeServerKey));
 }
 
 export function makeServerKey(
