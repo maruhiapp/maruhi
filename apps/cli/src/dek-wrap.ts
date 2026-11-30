@@ -139,6 +139,16 @@ function wrapAndSignForEffect(input: {
   });
 }
 
+const WRAPS_PER_PART = 1_000;
+
+export function wrapParts(wraps: readonly WrappedDek[]): readonly (readonly WrappedDek[])[] {
+  const parts: (readonly WrappedDek[])[] = [];
+  for (let start = 0; start < wraps.length; start += WRAPS_PER_PART) {
+    parts.push(wraps.slice(start, start + WRAPS_PER_PART));
+  }
+  return parts;
+}
+
 export function wrapAndSignFor(input: {
   readonly projectId: ProjectId;
   readonly environmentId: EnvironmentId;

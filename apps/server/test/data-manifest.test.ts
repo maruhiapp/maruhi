@@ -541,12 +541,7 @@ describe("composite acceptance of the environment manifest (§12-5 = CRYPTO_SPEC
     const rotated = await rotateEnvironmentComposite(fixture, rotation);
     expect(rotated.status).toBe(500);
     const rotateBody = await rotateCompositeBody(fixture, rotation);
-    const staged = await stageWrapUpload(
-      tokenOf(fixture.tokens, MEMBER),
-      ENV,
-      2,
-      rotation.deks,
-    );
+    const staged = await stageWrapUpload(tokenOf(fixture.tokens, MEMBER), ENV, 2, rotation.deks);
     if (staged.kind !== "staged") {
       throw new Error("staging the rotation's wraps was refused");
     }

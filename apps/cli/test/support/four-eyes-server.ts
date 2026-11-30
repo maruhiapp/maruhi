@@ -19,7 +19,7 @@ import {
   lastHashOf,
   servedChainResponse,
 } from "./chain-handler.ts";
-import type { WireRotateBody } from "./env-rotate.ts";
+import { rotateBodyOf, type WireRotateBody } from "./env-rotate.ts";
 import { type MockHandler, onEndpoint } from "./server.ts";
 
 type RegisteredDeks = ApiPayload<"deks.register">["deks"];
@@ -143,7 +143,7 @@ export async function makeFourEyesServer(
       if (environment === undefined) {
         return { status: 404, json: { _tag: "EnvironmentNotFound", environmentId } };
       }
-      const body = request.body as WireRotateBody;
+      const body = rotateBodyOf(request.body);
       rotateBodies.push(body);
       entries.push(body.entry, body.checkpoint);
       hashes.push(

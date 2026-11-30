@@ -552,21 +552,12 @@ const wrapUploadParams = { ...environmentParams, uploadId: WrapUploadIdHex };
 
 export const wrapUploadsGroup = HttpApiGroup.make("wrapUploads")
   .add(
-    HttpApiEndpoint.post(
-      "open",
-      "/projects/:projectId/environments/:environmentId/wrap-uploads",
-      {
-        params: environmentParams,
-        payload: strictPayload(Schema.Struct({ epoch: PositiveInt })),
-        success: WrapUploadOpenSchema,
-        error: [
-          ProjectNotFoundError,
-          ForbiddenError,
-          EnvironmentNotFoundError,
-          DekWrapRejectedError,
-        ],
-      },
-    ).middleware(AuthMiddleware),
+    HttpApiEndpoint.post("open", "/projects/:projectId/environments/:environmentId/wrap-uploads", {
+      params: environmentParams,
+      payload: strictPayload(Schema.Struct({ epoch: PositiveInt })),
+      success: WrapUploadOpenSchema,
+      error: [ProjectNotFoundError, ForbiddenError, EnvironmentNotFoundError, DekWrapRejectedError],
+    }).middleware(AuthMiddleware),
   )
   .add(
     HttpApiEndpoint.post(

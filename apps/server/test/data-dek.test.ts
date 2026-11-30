@@ -34,6 +34,7 @@ import { identityOf, vectorKeyOf, wrapDekForAll } from "./support/data-crypto.ts
 import {
   ALL_MEMBERS,
   appendOperation,
+  commitWrapUpload,
   createEnvironmentOk,
   createEnvironmentStatement,
   dataUrl,
@@ -43,6 +44,8 @@ import {
   projectId,
   READER,
   requestJson,
+  stagedUploadIdOf,
+  stageWrapUpload,
   STRANGER,
 } from "./support/data-fixture.ts";
 import {
@@ -193,11 +196,12 @@ describe("DEK distribution and backfill for new members (§12-6 / CRYPTO_SPEC §
         valuesDigestHex: await valuesDigestOf([]),
       }),
     });
+    const wrapUploadId = await stagedUploadIdOf(await stageWrapUpload(token(OWNER), ENV, 1, deks));
     const body = JSON.stringify({
       parentHeadHashHex: fixture.head.hashHex,
       entry,
       statement,
-      deks,
+      wrapUploadId,
       manifest,
       checkpoint,
     });
@@ -391,30 +395,41 @@ describe("the DEK-wrap repair path (§12-6: delete → re-register the shortfall
       })),
     });
     expect(removed.status).toBe(204);
-    const partial = await requestJson("POST", `/environments/${ENV}/deks`, token(MEMBER), {
-      deks: [
-        await wrapDekTo({
+    const ownerWrap = await wrapDekTo({
+      projectId,
+      environmentId: ENV,
+      epoch: 1,
+      dek,
+      recipient: identityOf(OWNER),
+      signer: identityOf(MEMBER),
+    });
+    const appended = await requestJson("POST", `/environments/${ENV}/deks`, token(MEMBER), {
+      deks: [ownerWrap],
+    });
+    expect(appended.status).toBe(422);
+    expect(((await appended.json()) as { reason: string }).reason).toBe("epoch-unregistered");
+    const partialUpload = await stagedUploadIdOf(
+      await stageWrapUpload(token(MEMBER), ENV, 1, [ownerWrap]),
+    );
+    const partial = await commitWrapUpload(token(MEMBER), ENV, partialUpload);
+    expect(partial.status).toBe(422);
+    expect(((await partial.json()) as { reason: string }).reason).toBe("recipient-missing");
+    const completeUpload = await stagedUploadIdOf(
+      await stageWrapUpload(
+        token(MEMBER),
+        ENV,
+        1,
+        await wrapDekForAll({
           projectId,
           environmentId: ENV,
           epoch: 1,
           dek,
-          recipient: identityOf(OWNER),
-          signer: identityOf(MEMBER),
+          recipientUserIds: ALL_MEMBERS,
+          signerUserId: MEMBER,
         }),
-      ],
-    });
-    expect(partial.status).toBe(422);
-    expect(((await partial.json()) as { reason: string }).reason).toBe("recipient-missing");
-    const complete = await requestJson("POST", `/environments/${ENV}/deks`, token(MEMBER), {
-      deks: await wrapDekForAll({
-        projectId,
-        environmentId: ENV,
-        epoch: 1,
-        dek,
-        recipientUserIds: ALL_MEMBERS,
-        signerUserId: MEMBER,
-      }),
-    });
+      ),
+    );
+    const complete = await commitWrapUpload(token(MEMBER), ENV, completeUpload);
     expect(complete.status).toBe(204);
     const pull = await requestJson("GET", `/environments/${ENV}/pull`, token(READER));
     const body = (await pull.json()) as {

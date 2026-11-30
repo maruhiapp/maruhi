@@ -385,7 +385,11 @@ describe("DEK wrap registration (§12-6)", () => {
 
 describe("wrap uploads (§12-12)", () => {
   it("open and part reject an unknown field with 400 (root and nested wrap)", async () => {
-    const open = sendJson("POST", dataUrl(`/environments/${ENV}/wrap-uploads`), bearer(token(OWNER)));
+    const open = sendJson(
+      "POST",
+      dataUrl(`/environments/${ENV}/wrap-uploads`),
+      bearer(token(OWNER)),
+    );
     await expectStrictReject(open, { epoch: 1 });
     const part = sendJson(
       "POST",

@@ -243,14 +243,19 @@ export async function submitComposite(
         headers: requestHeaders,
         body: JSON.stringify({ deks }),
       });
-      if (part.status !== 200) {
-        return part;
-      }
+      await part.body?.cancel();
     }
   }
   const body =
     entry.op === "create_environment"
-      ? { parentHeadHashHex: entry.prevHashHex, entry, statement, wrapUploadId, manifest, checkpoint }
+      ? {
+          parentHeadHashHex: entry.prevHashHex,
+          entry,
+          statement,
+          wrapUploadId,
+          manifest,
+          checkpoint,
+        }
       : { parentHeadHashHex: entry.prevHashHex, entry, wrapUploadId, manifest, checkpoint };
   const response = await SELF.fetch(url, {
     method: "POST",

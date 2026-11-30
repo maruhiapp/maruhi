@@ -45,6 +45,8 @@ import {
   requestJson,
   rotateEnvironmentOk,
   setupDataProject,
+  stagedUploadIdOf,
+  stageWrapUpload,
   tokenOf,
 } from "./support/data-fixture.ts";
 import { readAuditEvents } from "./support/project-do.ts";
@@ -590,6 +592,9 @@ describe("data events (§3.3) and gapless seq (§5.1)", () => {
         },
       },
     });
+    const wrapUploadId = await stagedUploadIdOf(
+      await stageWrapUpload(tokenOf(fixture.tokens, MEMBER), "env-audit-0002", 1, deks),
+    );
     const sessionStatement = await createEnvironmentStatement({
       authorUserId: MEMBER,
       environmentId: "env-audit-0002",
@@ -627,7 +632,7 @@ describe("data events (§3.3) and gapless seq (§5.1)", () => {
         parentHeadHashHex: fixture.head.hashHex,
         entry,
         statement: sessionStatement,
-        deks,
+        wrapUploadId,
         manifest: sessionManifest,
         checkpoint: sessionCheckpoint,
       }),

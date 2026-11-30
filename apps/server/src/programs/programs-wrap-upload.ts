@@ -50,10 +50,12 @@ function uploadCanCommit(state: ChainState, upload: StoredWrapUpload, nowMs: num
   if (owner === undefined || !roleAtLeast(owner.role, "member")) {
     return false;
   }
-  return upload.signerKeyFingerprintHex === null || owner.devices.has(upload.signerKeyFingerprintHex);
+  return (
+    upload.signerKeyFingerprintHex === null || owner.devices.has(upload.signerKeyFingerprintHex)
+  );
 }
 
-export const sweepWrapUploads = Effect.fn("programs-wrap-upload.sweepWrapUploads")(function* (
+const sweepWrapUploads = Effect.fn("programs-wrap-upload.sweepWrapUploads")(function* (
   state: ChainState,
   nowMs: number,
 ) {
@@ -84,6 +86,22 @@ const findOwnUpload = Effect.fn("programs-wrap-upload.findOwnUpload")(function* 
     return null;
   }
   return upload;
+});
+
+const requireOwnUpload = Effect.fn("programs-wrap-upload.requireOwnUpload")(function* (
+  actor: DataActor,
+  environmentId: EnvironmentId,
+  uploadId: string,
+  cache: StateCache,
+) {
+  const context = yield* requireMemberState(actor.userId, "member", cache);
+  const nowMs = yield* Clock.currentTimeMillis;
+  yield* sweepWrapUploads(context.state, nowMs);
+  const upload = yield* findOwnUpload(actor, environmentId, uploadId);
+  if (upload === null) {
+    return yield* rejectData({ kind: "wrap-upload-not-found" });
+  }
+  return { ...context, nowMs, upload };
 });
 
 function openableEpochs(
@@ -211,13 +229,12 @@ export const stageWrapPartProgram = Effect.fn("programs-wrap-upload.stageWrapPar
     wraps: readonly DekWrapInput[],
     cache: StateCache,
   ) {
-    const { state, member, projectId } = yield* requireMemberState(actor.userId, "member", cache);
-    const nowMs = yield* Clock.currentTimeMillis;
-    yield* sweepWrapUploads(state, nowMs);
-    const upload = yield* findOwnUpload(actor, environmentId, uploadId);
-    if (upload === null) {
-      return yield* rejectData({ kind: "wrap-upload-not-found" });
-    }
+    const { state, member, projectId, upload } = yield* requireOwnUpload(
+      actor,
+      environmentId,
+      uploadId,
+      cache,
+    );
     const countRejection = checkWrapRequestCount(wraps.length);
     if (countRejection !== null) {
       return yield* rejectData(countRejection);
@@ -289,13 +306,12 @@ export const stagedWrapsForComposite = Effect.fn("programs-wrap-upload.stagedWra
 
 export const commitWrapUploadProgram = Effect.fn("programs-wrap-upload.commitWrapUploadProgram")(
   function* (actor: DataActor, environmentId: EnvironmentId, uploadId: string, cache: StateCache) {
-    const { state, member, projectId } = yield* requireMemberState(actor.userId, "member", cache);
-    const nowMs = yield* Clock.currentTimeMillis;
-    yield* sweepWrapUploads(state, nowMs);
-    const upload = yield* findOwnUpload(actor, environmentId, uploadId);
-    if (upload === null) {
-      return yield* rejectData({ kind: "wrap-upload-not-found" });
-    }
+    const { state, member, projectId, nowMs, upload } = yield* requireOwnUpload(
+      actor,
+      environmentId,
+      uploadId,
+      cache,
+    );
     if (upload.signerKeyFingerprintHex === null) {
       return yield* rejectData({ kind: "dek-wrap-rejected", reason: "recipient-missing" });
     }

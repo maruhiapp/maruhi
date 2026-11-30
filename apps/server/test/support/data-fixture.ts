@@ -193,6 +193,27 @@ export async function stageWrapUpload(
   return { kind: "staged", uploadId };
 }
 
+export async function stagedUploadIdOf(staged: StagedUpload): Promise<string> {
+  if (staged.kind === "refused") {
+    throw new Error(
+      `wrap upload refused: ${staged.response.status} ${await staged.response.text()}`,
+    );
+  }
+  return staged.uploadId;
+}
+
+export async function commitWrapUpload(
+  token: string,
+  environmentId: string,
+  uploadId: string,
+): Promise<Response> {
+  return requestJson(
+    "POST",
+    `/environments/${environmentId}/wrap-uploads/${uploadId}/commit`,
+    token,
+  );
+}
+
 function advanceHead(fixture: DataFixture, body: { headSeq: number; headHashHex: string }): void {
   fixture.head = { seq: body.headSeq, hashHex: body.headHashHex };
 }
@@ -673,7 +694,7 @@ export async function rotateEnvironmentComposite(
   const body = await rotateCompositeBody(fixture, input);
   const staged = await stageWrapUpload(
     tokenOf(fixture.tokens, actorUserId),
-    input.urlEnvironmentId ?? input.environmentId,
+    input.environmentId,
     input.newEpoch,
     input.deks,
   );

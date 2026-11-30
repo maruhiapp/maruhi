@@ -1,5 +1,7 @@
+import { randomBytes } from "node:crypto";
 import { createServer, type Server } from "node:http";
 
+import type { WireWrappedDek } from "@maruhi/test-kit";
 import type { ApiEndpointName, ApiParams, ApiPayload, ApiReply } from "@maruhi/test-kit/api";
 import { apiRoute } from "@maruhi/test-kit/api";
 
@@ -94,7 +96,7 @@ export class MockServer {
   }
 
   static async start(handlers: readonly MockHandler[]): Promise<MockServer> {
-    const chain = [...handlers];
+    const chain = [...handlers, ...wrapUploadHandlers()];
     const server = createServer((request, response) => {
       void (async () => {
         const raw = await readBody(request);
@@ -209,4 +211,40 @@ export function onEndpoint<const Name extends ApiEndpointName>(
       ? reply
       : { ...reply, contentType: verdict.contentType };
   };
+}
+
+const STAGED_EXPIRES_AT_MS = 4_102_444_800_000;
+
+const stagedUploads = new Map<string, WireWrappedDek[]>();
+
+function wrapUploadHandlers(): readonly MockHandler[] {
+  return [
+    onEndpoint("wrapUploads.open", () => {
+      const uploadId = randomBytes(16).toString("hex");
+      stagedUploads.set(uploadId, []);
+      return { status: 200, json: { uploadId, expiresAtMs: STAGED_EXPIRES_AT_MS } };
+    }),
+    onEndpoint("wrapUploads.part", (request) => {
+      const staged = stagedDeksOf(request.params.uploadId);
+      staged.push(...request.body.deks);
+      return {
+        status: 200,
+        json: { wrapCount: staged.length, expiresAtMs: STAGED_EXPIRES_AT_MS },
+      };
+    }),
+  ];
+}
+
+function stagedDeksOf(uploadId: string): WireWrappedDek[] {
+  const staged = stagedUploads.get(uploadId);
+  if (staged === undefined) {
+    throw new Error(`wrap upload ${uploadId} was never opened`);
+  }
+  return staged;
+}
+
+export function withStagedDeks<Body extends { readonly wrapUploadId: string }>(
+  body: Body,
+): Body & { readonly deks: readonly WireWrappedDek[] } {
+  return { ...body, deks: [...stagedDeksOf(body.wrapUploadId)] };
 }

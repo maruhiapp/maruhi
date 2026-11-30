@@ -23,6 +23,7 @@ import {
   owner,
   startEnv,
   variableAt,
+  rotateBodyOf,
   type WireRotateBody,
 } from "./support/env-rotate.ts";
 import { type MockHandler, onEndpoint } from "./support/server.ts";
@@ -430,7 +431,7 @@ describe("maruhi env rotate", () => {
         },
       })),
       onEndpoint("environments.rotate", { projectId, environmentId: ENV_ID }, (request) => {
-        rotateBodies.push(request.body as WireRotateBody);
+        rotateBodies.push(rotateBodyOf(request.body));
         return {
           status: 409,
           json: {

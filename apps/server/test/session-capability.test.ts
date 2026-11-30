@@ -61,6 +61,7 @@ const PATH_PARAM_SUBSTITUTIONS: Readonly<Record<string, () => string>> = {
   requestId: () => "ab".repeat(32),
   fp: () => "ab".repeat(16),
   proposalId: () => "00112233445566778899aabbccddeeff",
+  uploadId: () => "00112233445566778899aabbccddeeff",
 };
 
 function concreteUrl(path: string): string {

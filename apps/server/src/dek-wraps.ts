@@ -236,47 +236,61 @@ export const ensureWrapSignatures = Effect.fn("dek-wraps.ensureWrapSignatures")(
 
 export type WrapRegistration = "append" | "initial";
 
+const checkInitialEpoch = Effect.fn("dek-wraps.checkInitialEpoch")(function* (
+  environmentId: EnvironmentId,
+  state: ChainState,
+  epoch: number,
+  wrapCount: number,
+) {
+  const store = yield* DataStore;
+  const occupied = yield* store.firstWrapOfEpoch(environmentId, epoch);
+  if (occupied !== null) {
+    return yield* rejectData({ kind: "dek-wrap-exists", epoch, ...occupied });
+  }
+  if (wrapCount !== expectedWrapRecipientCount(state, environmentId)) {
+    return yield* rejectData({ kind: "dek-wrap-rejected", reason: "recipient-missing" });
+  }
+});
+
+const checkAppendEpoch = Effect.fn("dek-wraps.checkAppendEpoch")(function* (
+  environmentId: EnvironmentId,
+  epoch: number,
+  epochWraps: readonly DekWrapInput[],
+) {
+  const store = yield* DataStore;
+  if ((yield* store.countWrapsForEpoch(environmentId, epoch)) === 0) {
+    return yield* rejectData({ kind: "dek-wrap-rejected", reason: "epoch-unregistered" });
+  }
+  for (const wrap of epochWraps) {
+    const stored = yield* store.wrapStoredRecipient(
+      environmentId,
+      epoch,
+      wrap.recipientUserId,
+      wrap.recipientEncPubDigestHex,
+    );
+    if (stored !== null) {
+      return yield* rejectData({
+        kind: "dek-wrap-exists",
+        epoch,
+        recipientUserId: wrap.recipientUserId,
+        storedRecipientEncPubDigestHex: stored.recipientEncPubDigestHex,
+      });
+    }
+  }
+});
+
 const checkWrapSets = Effect.fn("dek-wraps.checkWrapSets")(function* (
   environmentId: EnvironmentId,
   state: ChainState,
   wraps: readonly DekWrapInput[],
   registration: WrapRegistration,
 ) {
-  const store = yield* DataStore;
-  const epochs = [...new Set(wraps.map((wrap) => wrap.epoch))];
-  for (const epoch of epochs) {
+  for (const epoch of new Set(wraps.map((wrap) => wrap.epoch))) {
     const epochWraps = wraps.filter((wrap) => wrap.epoch === epoch);
-    const existing = yield* store.countWrapsForEpoch(environmentId, epoch);
     if (registration === "initial") {
-      if (existing !== 0) {
-        const occupied = yield* store.firstWrapOfEpoch(environmentId, epoch);
-        if (occupied !== null) {
-          return yield* rejectData({ kind: "dek-wrap-exists", epoch, ...occupied });
-        }
-      }
-      if (epochWraps.length !== expectedWrapRecipientCount(state, environmentId)) {
-        return yield* rejectData({ kind: "dek-wrap-rejected", reason: "recipient-missing" });
-      }
-      continue;
-    }
-    if (existing === 0) {
-      return yield* rejectData({ kind: "dek-wrap-rejected", reason: "epoch-unregistered" });
-    }
-    for (const wrap of epochWraps) {
-      const stored = yield* store.wrapStoredRecipient(
-        environmentId,
-        epoch,
-        wrap.recipientUserId,
-        wrap.recipientEncPubDigestHex,
-      );
-      if (stored !== null) {
-        return yield* rejectData({
-          kind: "dek-wrap-exists",
-          epoch,
-          recipientUserId: wrap.recipientUserId,
-          storedRecipientEncPubDigestHex: stored.recipientEncPubDigestHex,
-        });
-      }
+      yield* checkInitialEpoch(environmentId, state, epoch, epochWraps.length);
+    } else {
+      yield* checkAppendEpoch(environmentId, epoch, epochWraps);
     }
   }
 });

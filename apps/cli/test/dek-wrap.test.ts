@@ -10,7 +10,7 @@ import {
 import { Redacted } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
-import { wrapAndSignFor } from "../src/dek-wrap.ts";
+import { wrapAndSignFor, wrapParts } from "../src/dek-wrap.ts";
 
 function serverRecipient(serverEncPubHex: string, serverEncPubDigestHex = "00".repeat(32)) {
   return {
@@ -121,5 +121,28 @@ describe("wrapAndSignFor", () => {
       "unwrapDek",
     );
     expect([...opened]).toEqual([...dek]);
+  });
+});
+
+describe("wrapParts", () => {
+  const wrapsOf = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({
+      suite: "maruhi/v2" as const,
+      epoch: 1,
+      recipientClass: "member" as const,
+      recipientUserId: testUserId(`user-${index}`),
+      recipientEncPubDigestHex: "ab".repeat(32),
+      encHex: "cd".repeat(1120),
+      ciphertextHex: "ef".repeat(48),
+      signatureHex: "00".repeat(64),
+    }));
+
+  it("splits a wrap set into parts of at most 1,000 wraps, in order", () => {
+    const wraps = wrapsOf(2_500);
+    const parts = wrapParts(wraps);
+    expect(parts.map((part) => part.length)).toEqual([1_000, 1_000, 500]);
+    expect(parts.flat()).toEqual(wraps);
+    expect(wrapParts(wrapsOf(1_000)).map((part) => part.length)).toEqual([1_000]);
+    expect(wrapParts([])).toEqual([]);
   });
 });

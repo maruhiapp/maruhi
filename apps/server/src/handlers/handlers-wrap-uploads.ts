@@ -29,7 +29,8 @@ export const wrapUploadsLive = HttpApiBuilder.group(maruhiApi, "wrapUploads", (h
         endpoint,
         projectId: params.projectId,
         permission: "write",
-        invoke: (stub, actor) => stub.commitWrapUpload(actor, params.environmentId, params.uploadId),
+        invoke: (stub, actor) =>
+          stub.commitWrapUpload(actor, params.environmentId, params.uploadId),
       }).pipe(Effect.as(noContent)),
     ),
 );

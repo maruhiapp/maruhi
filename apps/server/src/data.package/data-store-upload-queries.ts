@@ -52,7 +52,8 @@ function uploadOf(row: StoredRow): StoredWrapUpload {
     ownerUserId: userIdColumn(row, "owner_user_id"),
     environmentId: environmentIdColumn(row, "environment_id"),
     epoch: numberColumn(row, "epoch"),
-    signerKeyFingerprintHex: signer === null ? null : keyFingerprintColumn(row, "signer_key_fingerprint"),
+    signerKeyFingerprintHex:
+      signer === null ? null : keyFingerprintColumn(row, "signer_key_fingerprint"),
     expiresAtMs: numberColumn(row, "expires_at"),
   };
 }
@@ -72,7 +73,11 @@ function stagedWrapOf(row: StoredRow, epoch: number): DekWrapInput {
         recipientClass: "server",
         recipientUserId: keyFingerprintColumn(row, "recipient_user_id"),
       }
-    : { ...body, recipientClass: "member", recipientUserId: userIdColumn(row, "recipient_user_id") };
+    : {
+        ...body,
+        recipientClass: "member",
+        recipientUserId: userIdColumn(row, "recipient_user_id"),
+      };
 }
 
 function deleteUploadRows(sql: SqlStorage, uploadId: string): void {
@@ -128,8 +133,7 @@ export const makeUploadQueries = (sql: SqlStorage): WrapUploadOps => ({
     Effect.sync(() =>
       sql
         .exec(
-          `SELECT ${STAGED_WRAP_COLUMNS} FROM wrap_upload_wraps WHERE upload_id = ?
-           ORDER BY recipient_user_id, recipient_enc_pub_digest_hex`,
+          `SELECT ${STAGED_WRAP_COLUMNS} FROM wrap_upload_wraps WHERE upload_id = ? ORDER BY rowid`,
           upload.uploadId,
         )
         .toArray()

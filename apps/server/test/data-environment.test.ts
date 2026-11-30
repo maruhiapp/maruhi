@@ -27,6 +27,7 @@ import {
   requestJson,
   unsignedDeleteEnvironmentBody,
   STRANGER,
+  UNKNOWN_UPLOAD_ID,
 } from "./support/data-fixture.ts";
 import {
   createVariableOk,
@@ -377,15 +378,6 @@ describe("environment management (the §12-4 composite request)", () => {
   });
 
   it("rejects a composite whose entry actor differs from the principal (403 actor-mismatch)", async () => {
-    const dek = generateDek();
-    const deks = await wrapDekForAll({
-      projectId,
-      environmentId: ENV,
-      epoch: 1,
-      dek,
-      recipientUserIds: ALL_MEMBERS,
-      signerUserId: OWNER,
-    });
     const { entry, hash } = await signEntryAt({
       seq: fixture.head.seq + 1,
       prevHashHex: fixture.head.hashHex,
@@ -416,7 +408,7 @@ describe("environment management (the §12-4 composite request)", () => {
         name: "App",
         head: fixture.head,
       }),
-      deks,
+      wrapUploadId: UNKNOWN_UPLOAD_ID,
       manifest: unsignedManifest(),
       checkpoint,
     });

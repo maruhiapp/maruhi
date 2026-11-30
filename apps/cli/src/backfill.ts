@@ -5,11 +5,10 @@ import { Effect, type Redacted } from "effect";
 
 import type { MaruhiClient } from "./api.ts";
 import type { VerifiedProject } from "./chain-sync.ts";
-import { wrapAndSignFor } from "./dek-wrap.ts";
+import { wrapAndSignFor, wrapParts } from "./dek-wrap.ts";
 import { type DekRecipient, environmentKeysFor } from "./deks.ts";
 import { cliError, type CliError } from "./errors.ts";
 import { toCliError } from "./failure.ts";
-import { wrapParts } from "./wrap-upload.ts";
 
 export type RegisterOutcome =
   | { readonly kind: "ok" }
@@ -110,37 +109,51 @@ export const backfillEnvironmentFor = Effect.fn("backfill.backfillEnvironmentFor
       wraps.push(built.wrap);
     }
 
-    const register = registerWraps(input.client, input.verified.projectId, input.environmentId);
-
-    let registered = 0;
-    let alreadyRegistered = 0;
-    let repaired = 0;
-    for (const part of wrapParts(wraps)) {
-      const batch = yield* register(part);
-      if (batch.kind === "ok") {
-        registered += part.length;
-        continue;
-      }
-      for (const wrap of part) {
-        const single = yield* register([wrap]);
-        if (single.kind === "ok") {
-          registered += 1;
-          continue;
-        }
-        const resolution =
-          input.onSlotConflict === undefined
-            ? ("already-registered" as const)
-            : yield* input.onSlotConflict(wrap, single.storedRecipientEncPubDigestHex);
-        if (resolution === "repaired") {
-          repaired += 1;
-        } else {
-          alreadyRegistered += 1;
-        }
-      }
-    }
-    return { registered, alreadyRegistered, repaired };
+    return yield* registerInParts(
+      registerWraps(input.client, input.verified.projectId, input.environmentId),
+      wraps,
+      input.onSlotConflict,
+    );
   },
 );
+
+const registerInParts = Effect.fn("backfill.registerInParts")(function* (
+  register: (deks: readonly WrappedDek[]) => Effect.Effect<RegisterOutcome, CliError>,
+  wraps: readonly WrappedDek[],
+  onSlotConflict:
+    | ((
+        wrap: WrappedDek,
+        storedRecipientEncPubDigestHex: string,
+      ) => Effect.Effect<SlotConflictResolution, CliError>)
+    | undefined,
+): Effect.fn.Return<BackfillEnvironmentOutcome, CliError> {
+  let registered = 0;
+  let alreadyRegistered = 0;
+  let repaired = 0;
+  for (const part of wrapParts(wraps)) {
+    if ((yield* register(part)).kind === "ok") {
+      registered += part.length;
+      continue;
+    }
+    for (const wrap of part) {
+      const single = yield* register([wrap]);
+      if (single.kind === "ok") {
+        registered += 1;
+        continue;
+      }
+      const resolution =
+        onSlotConflict === undefined
+          ? ("already-registered" as const)
+          : yield* onSlotConflict(wrap, single.storedRecipientEncPubDigestHex);
+      if (resolution === "repaired") {
+        repaired += 1;
+      } else {
+        alreadyRegistered += 1;
+      }
+    }
+  }
+  return { registered, alreadyRegistered, repaired };
+});
 
 function epochsToWrap(
   epochs: readonly number[] | undefined,

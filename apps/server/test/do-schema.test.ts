@@ -44,7 +44,7 @@ function userTableNames(sql: SqlStorage): Set<string> {
 }
 
 describe("project DO schema migrations", () => {
-  it("applies the base to an empty DB and records version 10", async () => {
+  it("applies the base to an empty DB and records version 11", async () => {
     await withStorage((storage) => {
       const sql = storage.sql;
       dropAllUserTables(sql);
@@ -52,7 +52,7 @@ describe("project DO schema migrations", () => {
 
       ensureProjectDoTables(storage);
 
-      expect(PROJECT_DO_LATEST_SCHEMA_VERSION).toBe(10);
+      expect(PROJECT_DO_LATEST_SCHEMA_VERSION).toBe(11);
       expect(readProjectDoSchemaVersion(sql)).toBe(PROJECT_DO_LATEST_SCHEMA_VERSION);
       const tables = userTableNames(sql);
       for (const table of PROJECT_DO_TABLES) {

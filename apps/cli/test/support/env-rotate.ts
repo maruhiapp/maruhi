@@ -44,14 +44,25 @@ import { makeFileFloorStore } from "../../src/floor-log.ts";
 import type { ProjectFloor } from "../../src/floor.ts";
 import { lastHashOf, servedChainResponse } from "./chain-handler.ts";
 import { makeTestEnv, seedConfig, seedSession, type TestEnv } from "./env.ts";
-import { type EndpointAnswer, type MockHandler, MockServer, onEndpoint } from "./server.ts";
+import {
+  type EndpointAnswer,
+  type MockHandler,
+  MockServer,
+  onEndpoint,
+  withStagedDeks,
+} from "./server.ts";
 
 export const ENV_ID = "dev";
 
 export type WireRotateBody = Omit<ApiPayload<"environments.rotate">, "entry" | "checkpoint"> & {
   readonly entry: Extract<ChainEntry, { readonly op: "rotate_epoch" }>;
   readonly checkpoint: Extract<ChainEntry, { readonly op: "checkpoint" }>;
+  readonly deks: readonly WireWrappedDek[];
 };
+
+export function rotateBodyOf(body: ApiPayload<"environments.rotate">): WireRotateBody {
+  return withStagedDeks(body as Omit<WireRotateBody, "deks">);
+}
 
 export interface PulledVariable {
   readonly variableId: string;
@@ -369,7 +380,7 @@ export function makeServer(options: ServerOptions): ServerState {
       );
     }),
     onEndpoint("environments.rotate", { projectId, environmentId: ENV_ID }, async (request) => {
-      const body = request.body as WireRotateBody;
+      const body = rotateBodyOf(request.body);
       rotateBodies.push(body);
       if (options.chainAfterRotateAttempt !== undefined) {
         entries.splice(0, entries.length, ...options.chainAfterRotateAttempt.entries);

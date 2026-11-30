@@ -39,11 +39,17 @@ import {
   MockServer,
   offSpec,
   onEndpoint,
+  withStagedDeks,
 } from "./support/server.ts";
 
 type CompositeCreateBody = Omit<ApiPayload<"environments.create">, "entry"> & {
   readonly entry: Extract<ChainEntry, { readonly op: "create_environment" }>;
+  readonly deks: readonly WireWrappedDek[];
 };
+
+function createBodyOf(body: ApiPayload<"environments.create">): CompositeCreateBody {
+  return withStagedDeks(body as Omit<CompositeCreateBody, "deks">);
+}
 
 let servers: MockServer[] = [];
 
@@ -98,7 +104,7 @@ function acceptingCreateServer(input: {
       json: servedChain(input.projectId, entries, hashes),
     })),
     onEndpoint("environments.create", { projectId: input.projectId }, async (request) => {
-      const body = request.body as CompositeCreateBody;
+      const body = createBodyOf(request.body);
       bodies.push(body);
       const injected = input.onCreate?.(createCalls, body);
       const call = createCalls;
@@ -337,7 +343,7 @@ describe("maruhi env create", () => {
           };
         }),
         onEndpoint("environments.create", { projectId: long.projectId }, (request) => {
-          bodies.push(request.body as CompositeCreateBody);
+          bodies.push(createBodyOf(request.body));
           return {
             status: 409,
             json: {
@@ -617,7 +623,7 @@ describe("maruhi env create", () => {
         };
       }),
       onEndpoint("environments.create", { projectId: built.projectId }, async (request) => {
-        const body = request.body as CompositeCreateBody;
+        const body = createBodyOf(request.body);
         entries.push(body.entry);
         hashes.push(await computeChainEntryHash(body.entry));
         return {
