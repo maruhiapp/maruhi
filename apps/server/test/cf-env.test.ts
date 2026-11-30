@@ -12,7 +12,7 @@ type RestoreModeEnv = InferEnv<typeof RESTORE_WORKER>;
 type Secrets =
   | "GITHUB_CLIENT_ID"
   | "GITHUB_CLIENT_SECRET"
-  | "SERVER_ENC_KEY_IKM"
+  | "SERVER_ENC_KEY_SEED"
   | "OPS_ALERT_WEBHOOK_URL";
 
 type Kind<T> = T extends DurableObjectNamespace<infer _> ? DurableObjectNamespace : T;
@@ -34,13 +34,13 @@ describe("hand-written Env types match cloudflare.config.ts bindings", () => {
   it("the secret fields are store bindings on hosted only, union-typed in Env", () => {
     expectTypeOf<HostedEnv["GITHUB_CLIENT_ID"]>().toEqualTypeOf<SecretsStoreSecret>();
     expectTypeOf<HostedEnv["GITHUB_CLIENT_SECRET"]>().toEqualTypeOf<SecretsStoreSecret>();
-    expectTypeOf<HostedEnv["SERVER_ENC_KEY_IKM"]>().toEqualTypeOf<SecretsStoreSecret>();
+    expectTypeOf<HostedEnv["SERVER_ENC_KEY_SEED"]>().toEqualTypeOf<SecretsStoreSecret>();
     expectTypeOf<HostedEnv["OPS_ALERT_WEBHOOK_URL"]>().toEqualTypeOf<SecretsStoreSecret>();
     expectTypeOf<Extract<keyof SelfHostEnv, Secrets>>().toEqualTypeOf<never>();
     expectTypeOf<Extract<keyof RestoreModeEnv, Secrets>>().toEqualTypeOf<never>();
     expectTypeOf<Env["GITHUB_CLIENT_ID"]>().toEqualTypeOf<string | SecretsStoreSecret>();
     expectTypeOf<Env["GITHUB_CLIENT_SECRET"]>().toEqualTypeOf<string | SecretsStoreSecret>();
-    expectTypeOf<Env["SERVER_ENC_KEY_IKM"]>().toEqualTypeOf<
+    expectTypeOf<Env["SERVER_ENC_KEY_SEED"]>().toEqualTypeOf<
       string | SecretsStoreSecret | undefined
     >();
     expectTypeOf<Env["OPS_ALERT_WEBHOOK_URL"]>().toEqualTypeOf<

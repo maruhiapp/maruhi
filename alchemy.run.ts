@@ -80,9 +80,9 @@ export default Alchemy.Stack(
       storeId: secretsStore.storeId,
       name: "GITHUB_CLIENT_SECRET",
     });
-    const serverEncKeyIkmSecret = Cloudflare.SecretsStore.Secret.lookup({
+    const serverEncKeySeedSecret = Cloudflare.SecretsStore.Secret.lookup({
       storeId: secretsStore.storeId,
-      name: "SERVER_ENC_KEY_IKM",
+      name: "SERVER_ENC_KEY_SEED",
     });
     const opsAlertWebhookUrlSecret = Cloudflare.SecretsStore.Secret.lookup({
       storeId: secretsStore.storeId,
@@ -126,7 +126,7 @@ export default Alchemy.Stack(
         CLI_APPROVE_RATE_LIMIT: cliApproveRateLimit,
         GITHUB_CLIENT_ID: githubClientIdSecret,
         GITHUB_CLIENT_SECRET: githubClientSecretSecret,
-        SERVER_ENC_KEY_IKM: serverEncKeyIkmSecret,
+        SERVER_ENC_KEY_SEED: serverEncKeySeedSecret,
         OPS_ALERT_WEBHOOK_URL: opsAlertWebhookUrlSecret,
       },
     });

@@ -168,10 +168,10 @@ works with the secret unset, and the server remains a ciphertext store).
 ### Register the key seed
 
 Generate 32 bytes of randomness as hex (64 characters) and register it as a
-Workers Secret (the secret keeps its historical name `SERVER_ENC_KEY_IKM`):
+Workers Secret named `SERVER_ENC_KEY_SEED`:
 
 ```sh
-openssl rand -hex 32 | tr -d '\n' | bunx cf workers secrets update SERVER_ENC_KEY_IKM --type secret_text --worker maruhi-server
+openssl rand -hex 32 | tr -d '\n' | bunx cf workers secrets update SERVER_ENC_KEY_SEED --type secret_text --worker maruhi-server
 ```
 
 The value is the seed of the server's X-Wing (MLKEM768-X25519) keypair: the
@@ -214,7 +214,7 @@ still trustworthy.
 
 ### Changing the seed = changing the server key
 
-Putting a new `SERVER_ENC_KEY_IKM` changes the server key itself (wraps addressed
+Putting a new `SERVER_ENC_KEY_SEED` changes the server key itself (wraps addressed
 to the old key will not open under the new one, and the FP changes too). If you
 change it while any project already has a grant, re-run `maruhi server revoke` →
 `maruhi server grant` on each of those projects (revoke forces a rotation of
@@ -563,7 +563,7 @@ bunx cf r2 buckets domains managed get maruhi-ops-backup   # must say public acc
 bunx cf d1 migrations apply $(bun scripts/d1-id.ts hosted) --mode hosted --dir drizzle --pattern 'drizzle/*/migration.sql'
 CLOUDFLARE_DEPENDENCIES_INSTRUMENTATION=false bunx cf deploy --mode hosted --no-provision
 # Deposit GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET and (optionally)
-# OPS_ALERT_WEBHOOK_URL and SERVER_ENC_KEY_IKM (the last only if this
+# OPS_ALERT_WEBHOOK_URL and SERVER_ENC_KEY_SEED (the last only if this
 # deployment uses the server-key features — CRYPTO_SPEC §9) in the
 # Secrets Store named by SECRETS_STORE_ID, under exactly those names
 # (see step 2's comment above)
@@ -757,7 +757,7 @@ gone for good (AUTH_SPEC §11-7, CRYPTO_SPEC §9.2; design
 `docs/notes/pf2-design.md`).
 
 **1. Bootstrap** = the migration above, minus the switch: generate a
-distinct `SERVER_ENC_KEY_IKM` for the mirror (two deployments with one key
+distinct `SERVER_ENC_KEY_SEED` for the mirror (two deployments with one key
 can open each other's grants, and the CLI refuses to mark a source that
 publishes this server's key), the owner exports the project, you import it into your deployment
 with the identities companion, members log in there once (`maruhi login
@@ -887,7 +887,7 @@ replica does not carry, re-appended after it. A deployment is named by its
 origin string — the one the freeze used: promote under that name. Its
 server key fingerprint only refuses (`maruhi mirror mark` refuses a source
 that publishes this server's key: the server itself under another hostname,
-or another deployment sharing one `SERVER_ENC_KEY_IKM`) or names a way out;
+or another deployment sharing one `SERVER_ENC_KEY_SEED`) or names a way out;
 it never lifts a guard, since it is self-reported. After the promotion the
 command lists the other server keys the chain grants, each with the
 environments its grant covers: if that deployment was **compromised**
@@ -1045,13 +1045,13 @@ or newer.
   it does not reset the size
 - **`/auth/config` has no `serverKeyFingerprintHex` /
   `maruhi server grant` says "The server has no deployment keypair configured"**:
-  `SERVER_ENC_KEY_IKM` is unregistered, or the value is not 64 hex characters
+  `SERVER_ENC_KEY_SEED` is unregistered, or the value is not 64 hex characters
   (a malformed value is treated as unset — this is not a 503), or the X-Wing
   known-answer self-test failed at key load (the worker log says
   `the X-Wing known-answer self-test failed`; check that the
   `webcrypto_modern_algorithms` compatibility flag is still set).
   Pipe the output of `openssl rand -hex 32 | tr -d '\n'` into `bunx cf
-  workers secrets update SERVER_ENC_KEY_IKM --type secret_text --worker
+  workers secrets update SERVER_ENC_KEY_SEED --type secret_text --worker
   maruhi-server` (the server does not trim the value, so a trailing newline
   or quote makes it malformed)
 

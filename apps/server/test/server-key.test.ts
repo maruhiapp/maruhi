@@ -16,7 +16,7 @@ import {
   type StoredServerWrap,
 } from "../src/server-key.ts";
 
-const SEED = Redacted.make("b0".repeat(32), { label: "SERVER_ENC_KEY_IKM" });
+const SEED = Redacted.make("b0".repeat(32), { label: "SERVER_ENC_KEY_SEED" });
 const PROJECT_ID = "0".repeat(64);
 const CLAIMS_DIGEST_HEX = "1".repeat(64);
 const WORKLOAD_PUB_HEX = "aa".repeat(1216);
@@ -270,16 +270,16 @@ describe("reseal's DEK hygiene", () => {
 });
 
 describe("makeServerKeyFromEnv (the DO's env-facing construction)", () => {
-  const RAW_IKM_HEX = "b0".repeat(32);
+  const RAW_SEED_HEX = "b0".repeat(32);
 
   it("derives the same keypair from the string shape as makeServerKey does", async () => {
-    const fromEnv = await Effect.runPromise(makeServerKeyFromEnv(RAW_IKM_HEX));
+    const fromEnv = await Effect.runPromise(makeServerKeyFromEnv(RAW_SEED_HEX));
     const direct = await Effect.runPromise(makeServerKey(SEED).info);
     expect(await Effect.runPromise(fromEnv.info)).toEqual(direct);
   });
 
   it("derives the same keypair from a Secrets Store binding", async () => {
-    const store: SecretsStoreSecret = { get: () => Promise.resolve(RAW_IKM_HEX) };
+    const store: SecretsStoreSecret = { get: () => Promise.resolve(RAW_SEED_HEX) };
     const fromStore = await Effect.runPromise(makeServerKeyFromEnv(store));
     const direct = await Effect.runPromise(makeServerKey(SEED).info);
     expect(await Effect.runPromise(fromStore.info)).toEqual(direct);

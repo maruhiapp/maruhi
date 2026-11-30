@@ -1224,12 +1224,12 @@ describe("GET /auth/config (§4 public settings) and unconfigured detection (§3
 });
 
 describe("GET /auth/config's server-key public surface (AUTH_SPEC §4 / CRYPTO_SPEC §9)", () => {
-  const IKM_HEX = "1112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f30";
+  const SEED_HEX = "1112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f30";
 
   it("returns the fingerprint and enc pub when the deployment keypair is configured", async () => {
     const response = await worker.fetch(incoming(`${BASE}/auth/config`), {
       ...env,
-      SERVER_ENC_KEY_IKM: IKM_HEX,
+      SERVER_ENC_KEY_SEED: SEED_HEX,
     });
     expect(response.status).toBe(200);
     const body = (await response.json()) as Record<string, string>;
@@ -1242,13 +1242,13 @@ describe("GET /auth/config's server-key public surface (AUTH_SPEC §4 / CRYPTO_S
     expect(encodeHex(fp.value)).toBe(body["serverKeyFingerprintHex"]);
     const again = await worker.fetch(incoming(`${BASE}/auth/config`), {
       ...env,
-      SERVER_ENC_KEY_IKM: IKM_HEX,
+      SERVER_ENC_KEY_SEED: SEED_HEX,
     });
     expect(await again.json()).toEqual(body);
   });
 
   it("omits the fields when the secret is absent (pure-E2EE deployment is the default)", async () => {
-    const { SERVER_ENC_KEY_IKM: _omitted, ...withoutKey } = env;
+    const { SERVER_ENC_KEY_SEED: _omitted, ...withoutKey } = env;
     const response = await worker.fetch(incoming(`${BASE}/auth/config`), withoutKey as typeof env);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
@@ -1261,7 +1261,7 @@ describe("GET /auth/config's server-key public surface (AUTH_SPEC §4 / CRYPTO_S
     for (const bad of ["not-hex", "abcd", "ab".repeat(31), "AB".repeat(32)]) {
       const response = await worker.fetch(incoming(`${BASE}/auth/config`), {
         ...env,
-        SERVER_ENC_KEY_IKM: bad,
+        SERVER_ENC_KEY_SEED: bad,
       });
       expect(response.status).toBe(200);
       const body = (await response.json()) as Record<string, unknown>;

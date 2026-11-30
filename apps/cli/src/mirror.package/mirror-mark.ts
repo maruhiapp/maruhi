@@ -33,7 +33,7 @@ export const mirrorMarkOp = Effect.fn("mirror-mark.mirrorMarkOp")(function* (fla
       usageError(
         sourceOrigin === context.origin
           ? "--source is the server itself (run this against the mirror deployment with --server <mirror url>)"
-          : "--source publishes this server's key fingerprint: it is this deployment under another hostname (run this against the mirror deployment with --server <mirror url>), or another deployment sharing one SERVER_ENC_KEY_IKM — one key per deployment; generate a distinct IKM for the mirror first",
+          : "--source publishes this server's key fingerprint: it is this deployment under another hostname (run this against the mirror deployment with --server <mirror url>), or another deployment sharing one SERVER_ENC_KEY_SEED — one key per deployment; generate a distinct seed for the mirror first",
       ),
     );
   }
@@ -85,7 +85,7 @@ const ensureMarkable = Effect.fn("mirror-mark.ensureMarkable")(function* (
   }
   const body =
     verdict.star !== undefined && (yield* sameDeployment(verdict.star, context.origin))
-      ? `${sourceOrigin} holds this project as a mirror of ${verdict.star}, which publishes this server's key fingerprint: that is this deployment under the name the freeze used — run the mark with \`--server ${verdict.star}\`; if it is another deployment sharing one SERVER_ENC_KEY_IKM, that is the misconfiguration to fix first (one key per deployment)`
+      ? `${sourceOrigin} holds this project as a mirror of ${verdict.star}, which publishes this server's key fingerprint: that is this deployment under the name the freeze used — run the mark with \`--server ${verdict.star}\`; if it is another deployment sharing one SERVER_ENC_KEY_SEED, that is the misconfiguration to fix first (one key per deployment)`
       : verdict.body;
   if (!forced) {
     return yield* Effect.fail(cliError(`${body}${verdict.escape}`));
