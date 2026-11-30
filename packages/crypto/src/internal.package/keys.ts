@@ -107,7 +107,7 @@ async function composedXWingPublicKey(seed: Uint8Array): Promise<Uint8Array> {
 async function confirmComposedPublicKey(privateKey: Key, publicKey: Key): Promise<void> {
   const suite = hpkeSuite();
   const { encapsulatedSecret, ciphertext } = await suite.Seal(publicKey, new Uint8Array(0));
-  await suite.Open(privateKey, encapsulatedSecret, ciphertext);
+  await suite.Open({ privateKey, publicKey }, encapsulatedSecret, ciphertext);
 }
 
 async function encryptionPublicKeyOf(privateKey: Key, seed: Uint8Array): Promise<Key> {
