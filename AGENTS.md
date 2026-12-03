@@ -9,6 +9,27 @@ descriptions, issues, review comments and replies. Japanese is used only when
 talking with the owner directly, and in the files listed in
 `scripts/english-exemptions.txt`.
 
+## Test iteration
+
+- While iterating, narrow the run instead of re-running everything:
+  `bunx vp test run --since-last-run` re-runs the tests whose recorded
+  dependencies changed since their last run, plus the tests that failed
+  then. The flag is experimental in Vitest 5.1: the first run with it
+  runs everything and records what each test loaded, and later runs
+  narrow against that record. `bunx vp test run --last-failed` re-runs
+  only the previous run's failures (it exits 1 when nothing failed).
+  `bunx vp test run --changed` runs the tests affected by changes
+  against a Git reference (with no argument, the uncommitted changes,
+  staged and unstaged).
+- For a failing test that waits (`expect.poll`, `vi.waitFor`,
+  `vi.waitUntil`), add `--experimental.traceTimeline`: the failure output
+  then includes the recorded wait steps as a timeline (step, start,
+  duration, location). Steps are kept only for failed attempts, and the
+  option has no effect in browser mode; enable it per invocation, not
+  in a config.
+- Narrowed runs never replace the gate: before committing, the full
+  `bun run check` must pass (see `CLAUDE.md`).
+
 ## Claude Code on the web specific instructions
 
 - Setup is handled by the SessionStart hook (`.claude/hooks/session-start.sh`):
