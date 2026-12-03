@@ -59,8 +59,15 @@ jobs:
           #   GHSA-g3hv-75wg-m249: minimatch@10.2.6 (globparts amplification
           #     DoS) via eslint, @eslint/config-array and glob, all pinning ^10;
           #     the fix (minimatch@11) is out of range for every parent and the
-          #     latest eslint still pins ^10 — lint/build-time pattern matching
+          #     tree's eslint still pins ^10 — lint/build-time pattern matching
           #     over the repository's own file paths only
+          #   GHSA-c859-jr93-m5j4: minimatch@10.2.6 (minimatch.escape() output
+          #     matches more or less than the literal input) via the same
+          #     eslint chain as GHSA-g3hv-75wg-m249; the fix (minimatch@11.0.8)
+          #     is out of range for every parent and no patched 10.x release
+          #     exists — lint-time glob matching over the repository's own
+          #     file paths only. Remove this ignore when the tree's eslint
+          #     chain reaches a minimatch with the fix.
           #   GHSA-fc5q-39xc-vjpf: picomatch (ReDoS through single-branch
           #     repeated extglobs) — every copy in the tree (2.3.2 / 4.0.5 /
           #     4.0.7, via alchemy, astro, vitest, vite and friends) is in the
@@ -95,6 +102,7 @@ jobs:
               bun audit
               --ignore GHSA-g3hv-75wg-m249
               --ignore GHSA-fc5q-39xc-vjpf
+              --ignore GHSA-c859-jr93-m5j4
 
           - name: 1. Format (vp fmt)
             run: bun run fmt:check
