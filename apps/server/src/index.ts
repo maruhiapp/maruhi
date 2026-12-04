@@ -137,6 +137,7 @@ async function buildHandler(env: Env): Promise<EnvHandler> {
   const webHandler = HttpRouter.toWebHandler(apiLive.pipe(Layer.provideMerge(ServerLoggerLive)), {
     disableLogger: true,
   });
+  await webHandler.ready();
   return {
     handler: (request) => webHandler.handler(request, services),
   };

@@ -273,6 +273,7 @@ function serverLayer(
     instructions: MCP_INSTRUCTIONS,
     protocols: PROTOCOLS,
     registrations: registrationsLayer(flags, read),
+    onStdinEnd: "interrupt",
   });
 }
 
