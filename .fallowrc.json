@@ -10,9 +10,7 @@
   "ignoreDependencies": ["pagefind"],
   // The scoped overrides in package.json are security pins, not leftovers:
   // they lift exact-pinned copies to patched releases so `bun audit` stays
-  // clean. undici 7.29.1 becomes 7.30.1 in every miniflare copy (the one
-  // wrangler and @cloudflare/vitest-plugin share, and the ones nested under
-  // cf and @cloudflare/runtime-types) and in @scalar/json-magic; zod 4.6.5
+  // clean. undici 7.29.1 becomes 7.30.1 in @scalar/json-magic; zod 4.6.5
   // (@cloudflare/config, @cloudflare/vitest-plugin) and 4.1.11
   // (@vercel/cli-config) become 4.6.6. fflate 0.7.3 becomes 0.7.5 in satori,
   // which pins it exactly (GHSA-px8p-9vwx-vf98; @shuding/opentype.js's
@@ -20,9 +18,11 @@
   // override). cross-spawn 7.0.6 becomes 7.1.2 in @cloudflare/nimbus-docs,
   // which pins it exactly (GHSA-ghv9-86vm-4v8m; eslint's ^7.0.6 copy reaches
   // 7.1.2 by a normal bun update, so it needs no override). ws 8.21.0
-  // becomes 8.23.0 in miniflare, which pins it exactly
-  // (GHSA-37g9-w4hg-h9qr; the other copies reach 8.23.0 through their
-  // ^8.23.0 ranges, so they need no override). fallow reports them as
+  // becomes 8.23.0 in the miniflare copy nested under cf, which pins it
+  // exactly (GHSA-37g9-w4hg-h9qr). The override is keyed by parent name,
+  // so it also holds the top-level miniflare copy at 8.23.0 although that
+  // copy pins 8.23.1; both versions are past the advisory, and the cap
+  // stands until cf's nested copy pins 8.23.0 or later. fallow reports them as
   // unused because it cannot see the transitive resolution; bun.lock
   // shows each in effect.
   // Each holds its copy at that exact version, so remove an override and its
@@ -41,7 +41,6 @@
     { "package": "@cloudflare/vitest-plugin>zod", "source": "package.json" },
     { "package": "@scalar/json-magic>undici", "source": "package.json" },
     { "package": "@vercel/cli-config>zod", "source": "package.json" },
-    { "package": "miniflare>undici", "source": "package.json" },
     { "package": "miniflare>ws", "source": "package.json" },
     { "package": "satori>fflate", "source": "package.json" }
   ],
