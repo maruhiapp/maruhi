@@ -12,7 +12,9 @@ export default Alchemy.Stack(
   "maruhi",
   {
     providers: Cloudflare.providers(),
-    state: Cloudflare.state(),
+    state: Cloudflare.state({
+      observability: { enabled: true, logs: { enabled: true, invocationLogs: false } },
+    }),
   },
   Effect.gen(function* () {
     const db = yield* Cloudflare.D1.Database("Database", {
