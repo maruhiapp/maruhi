@@ -91,6 +91,7 @@ Status: 2026-11-21. Accepted on merge of the PR that adds this ADR.
 - L585: Site e2e contract: every request same-origin, zero CSP violations, self-hosted fonts, /docs reachable, trailing-slash/404 behavior
 - L592: Crypto's workerd/browser runs are their own step because they need out-of-build dependencies the root vitest projects do not pick up
 - Added 2026-11-28 (after the audit; no base line): step 9c, the CLI e2e, runs after the e2e group and not inside it: it starts its own `cf dev` in apps/server, and two cf processes there must not overlap (the rule that keeps step 9 apart from 8b/8c). It needs the web build of step 8, which the server config serves
+- Added 2026-12-17 (after the audit; no base line): the last job, `ci`, is the one check the main branch ruleset requires, so the ruleset does not change when a suite is resharded or a job is added. It needs every other job and runs with `always()`: with the default condition it would be skipped when a job it needs fails, and GitHub counts a skipped required check as passed. It passes only when every result is `success`, so a failed, cancelled or skipped job fails it. A new job goes into its `needs`
 
 ### `.github/workflows/dco.yml`
 
