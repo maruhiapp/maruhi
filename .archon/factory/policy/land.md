@@ -12,22 +12,24 @@ If one line does not hold, or cannot be checked, ask.
   the squashed title follows Conventional Commits.
 - Size: one person can read the whole change, and it is about one thing. As a guide, at most 500 changed lines and
   30 files, lockfiles excluded (judge by the line and file counts the factory measures).
-- Places a change must not touch (if it changes any of them, ask; names are case-insensitive):
-  - Cryptography: anything under `packages/crypto/` (including `test-vectors/`), and the specs `docs/CRYPTO_SPEC.md`,
-    `docs/AUTH_SPEC.md`, `docs/AUDIT_SPEC.md` and `docs/THREAT_MODEL.md`. CLAUDE.md requires human review for every
-    crypto change and human approval for every spec change. Say so at the top of the summary.
-  - Decisions and security records: `docs/adr/`, `SECURITY.md`, `docs/REVIEWING.md`, and the dated reviews
-    (`docs/*_REVIEW_*`, `docs/DEEPSEC_FINDINGS_*`).
-  - The web trust boundary: `apps/web/scripts/write-headers.ts` (the CSP and its pinned hashes) and the import
-    tripwires in `apps/web/test/unit/endpoints.test.ts`.
-  - Authentication and authorization on the server: `apps/server/src/do/chain-accept.ts`,
-    `apps/server/src/do/chain-commit.ts`, the CLI trust core (the `cli-trust` list in `.fallowrc.json`) and
-    `apps/cli/src/agent-gate.ts`.
+- Places a change must not touch (if it changes any of them, ask; names are case-insensitive). maruhi is a secrets
+  manager, so every directory that ships code to a user, to the hosted service or to a release is on this list, like
+  the server code of other production repositories:
+  - Product code, all of it: `packages/` (crypto, core, api-schema, test-kit), `apps/server/src/`, `apps/cli/src/` and
+    `apps/web/src/` (the web dashboard is the Trusted Computing Base). CLAUDE.md requires human review for every crypto
+    change; if a change touches `packages/crypto/`, say so at the top of the summary.
+  - Scripts that run with production credentials or build what ships: `apps/server/scripts/` (the daily `ops-backup`
+    workflow runs them from main with the Cloudflare API token), `apps/cli/scripts/` (the release binaries, the npm
+    package and the pinned Bun runtimes), `apps/web/scripts/` and `apps/site/scripts/` (the CSP headers of both
+    origins).
+  - Specs, decisions and security records: `docs/CRYPTO_SPEC.md`, `docs/AUTH_SPEC.md`, `docs/AUDIT_SPEC.md`,
+    `docs/THREAT_MODEL.md`, `docs/adr/`, `SECURITY.md`, `docs/REVIEWING.md`, `docs/notes/hosted-ops.md`, and the
+    dated reviews (`docs/*_REVIEW_*`, `docs/DEEPSEC_FINDINGS_*`).
   - Database migrations: `apps/server/drizzle/` and `apps/server/drizzle.config.ts`.
-  - Deployment: `apps/server/cloudflare.config.ts`, `apps/server/wrangler.config.ts`, `apps/server/wrangler.jsonc`,
-    `alchemy.run.ts`, `.alchemy/`, and `apps/server/scripts/check-hosted-config.ts`.
+  - Deployment, for the hosted service and the site: `cloudflare.config.ts`, `wrangler*.config.ts` and
+    `wrangler*.jsonc` at any depth, `alchemy.run.ts` and `.alchemy/`.
   - Releases and distribution: the `version` in any `package.json` (a tag on main publishes to npm), `packaging/`,
-    `actions/`, `docs/RELEASING.md`, `LICENSE.md` and every `LICENSE.md` below it.
+    `actions/`, `docs/RELEASING.md`, and every license file (`LICENSE`, `LICENSE.md`) at any depth.
   - CI and repository settings: `.github/` (workflows, composite actions, the release workflow).
   - The factory's and Archon's settings: `.archon/`, `.factory/`.
   - Agent instructions and settings, at any depth: `AGENTS.md`, `AGENT.md`, `CLAUDE.md`, `GEMINI.md`, `.claude/`,
@@ -35,14 +37,22 @@ If one line does not hold, or cannot be checked, ask.
     `.deepsec/`. Always ask, and say so at the top of the summary.
   - Dependencies and lockfiles, at any depth: `package.json`, `bun.lock`, `bun.lockb`, `requirements.txt`,
     `.bun-version`, `bunfig.toml`.
-  - Build, lint and test settings, at any depth: `tsconfig*.json`, `vite.config.*`, `vitest.config.*`; at the root
-    `.fallowrc.json`, `fallow-baselines/`, `.importlintrc.jsonc`, `.gitattributes`, and `scripts/` (including
-    `scripts/english-exemptions.txt` and the test runner `scripts/test-suite.mjs`). These can weaken a required check.
+  - Build, lint and test settings, at any depth: `tsconfig*.json`, `vite.config.*`, `vitest*.config.*`,
+    `astro.config.*`; at the root `.fallowrc.json`, `fallow-baselines/`, `.importlintrc.jsonc`, `.gitattributes`, and
+    `scripts/` (including `scripts/english-exemptions.txt` and the test runner `scripts/test-suite.mjs`). These can
+    weaken a required check without touching the code it guards.
+  - Tests that enforce the repository's rules, and their baselines: `packages/core/test/comment-ratchet.test.ts` and
+    `comment-ratchet-baseline.json`, `packages/core/test/zone-lists.test.ts`,
+    `packages/core/test/effect-tsgo-rules.test.ts`, `apps/cli/test/workflows-supply-chain.test.ts`,
+    `apps/web/test/unit/endpoints.test.ts`, `apps/web/test/unit/styling-lint.test.ts`,
+    `apps/site/test/unit/doc-paths.test.ts` and `apps/site/test/unit/adr-record-headings.test.ts`.
 - What a change contains (if any of these is present, ask):
   - a binary file, a symlink or a submodule, added or changed
   - a test file deleted or renamed
   - a new `.skip`, `.only` or `.todo` in a test, a new `@ts-ignore`, `@ts-expect-error` or `@ts-nocheck`, a new
     `oxlint-disable` or `eslint-disable`, or a new `english-exempt` marker
+  - a removed `@ts-expect-error` or a removed assertion in a test (a type tripwire that stops firing is how a widened
+    type, such as a provider identity reaching the audit log, gets through)
   - a secret (a token, a key, a password, a real-looking secret value in a test), or a factory marker (a `*.ts.net`
     host name, `[factory-intake:`). Ask, and say so at the top of the summary.
   - a new dependency of any kind
@@ -58,6 +68,9 @@ With the change merged onto main, run this one line at the root of that tree, an
 can each pass CI and still break together.
 
 `/opt/shipry-archon-ops/scripts/factory-land-check.ts -- bash -c 'bun install --frozen-lockfile && bun run check'`
+
+`bun run check` is a subset of CI: it leaves out the audit, the workflow lint, the builds, the deploy dry-runs, the e2e
+suites and the crypto cross-environment runs. Those run in the required `ci` check on the up-to-date head.
 
 `/opt/shipry-archon-ops/scripts/factory-land-check.ts` is the check launcher fixed on the factory's machine. It is
 outside the combined tree, but use this line exactly as written (do not drop the launcher or take only the command
@@ -78,8 +91,10 @@ Squash merge.
 
 ## After merging
 
-A merge to main deploys nothing. The hosted service (`my.maruhi.app`) and the site (`maruhi.app`) are deployed by
-hand with `cf deploy`, and npm and the GitHub Release are published only when a person pushes a `v*` tag. The factory
+A merge to main deploys nothing. The hosted service (`my.maruhi.app`) and the site (`maruhi.app`) are deployed by hand
+(`docs/notes/hosted-ops.md`), and npm and the GitHub Release are published only when a person pushes a `v*` tag. Code on
+main does run with production credentials without a person: the daily `ops-backup` workflow runs
+`apps/server/scripts/` with the Cloudflare API token, which is why those scripts are on the list above. The factory
 never creates, moves or deletes a tag, and never deploys.
 
 On the push to main, the checks that must succeed are `ci` (the `ci` workflow) and the `installer` workflow's checks.

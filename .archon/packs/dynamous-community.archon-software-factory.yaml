@@ -1,12 +1,5 @@
-# Settings for the Archon software factory (dynamous-community/archon-software-factory) in this repository.
-# Each stage reads the pack's default policy first, then the policy named here. Where they differ, this repository's policy wins.
 settings:
-  # What the factory holds the code and text of a change to (English everywhere, the rules in CLAUDE.md).
   build_policy: .archon/factory/policy/build.md
-  # Which ready changes may merge without asking.
   land_policy: .archon/factory/policy/land.md
-  # A change that meets every line of the land policy merges without an ask (policy). A change that fails a line,
-  # or one the factory cannot check, is asked about as before. Set it back to shadow to be asked every time.
   land_gate: policy
-  # Pieces of a split order are not filed as issues: every issue in this public repository is written in English by a person.
   member_issues: "off"

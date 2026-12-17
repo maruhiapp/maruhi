@@ -18,7 +18,9 @@ and commit messages; a change that fails either is not done.
 
 ## Before a change is ready
 
-Run the quality gate `bun run check` (the same gates as CI). Fix lint warnings and type errors; do not silence them.
+Run the quality gate `bun run check`. It is a subset of CI (no audit, builds, e2e suites or crypto cross-environment
+runs), so a change is ready only when the `ci` check is green too. Fix lint warnings and type errors; do not silence
+them.
 
 ## Not the factory's to decide
 
