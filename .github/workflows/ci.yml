@@ -315,3 +315,22 @@ jobs:
       - name: 9c. CLI e2e (cf dev + the CLI)
         timeout-minutes: 5
         run: bun run --filter @maruhi/cli e2e
+
+  ci:
+    name: ci
+    if: ${{ always() }}
+    needs: [static, server, cli, unit, crypto, e2e]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Every CI job succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          set -euo pipefail
+          for result in $RESULTS; do
+            if [ "$result" != "success" ]; then
+              echo "::error::A CI job ended with '$result' (results: $RESULTS)"
+              exit 1
+            fi
+          done
