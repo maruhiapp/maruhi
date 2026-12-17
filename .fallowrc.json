@@ -41,8 +41,10 @@
     { "package": "@cloudflare/vitest-plugin>zod", "source": "package.json" },
     { "package": "@scalar/json-magic>undici", "source": "package.json" },
     { "package": "@vercel/cli-config>zod", "source": "package.json" },
+    { "package": "css-select>css-what", "source": "package.json" },
     { "package": "miniflare>ws", "source": "package.json" },
-    { "package": "satori>fflate", "source": "package.json" }
+    { "package": "satori>fflate", "source": "package.json" },
+    { "package": "svgo>css-what", "source": "package.json" }
   ],
   "entry": [
     "apps/web/src/Root.tsx",
