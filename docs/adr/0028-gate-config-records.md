@@ -91,6 +91,7 @@ Status: 2026-11-21. Accepted on merge of the PR that adds this ADR.
 - L585: Site e2e contract: every request same-origin, zero CSP violations, self-hosted fonts, /docs reachable, trailing-slash/404 behavior
 - L592: Crypto's workerd/browser runs are their own step because they need out-of-build dependencies the root vitest projects do not pick up
 - Added 2026-11-28 (after the audit; no base line): step 9c, the CLI e2e, runs after the e2e group and not inside it: it starts its own `cf dev` in apps/server, and two cf processes there must not overlap (the rule that keeps step 9 apart from 8b/8c). It needs the web build of step 8, which the server config serves
+- Added 2026-12-17 (after the audit; no base line): the audit step ignores GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942 and GHSA-9j36-46c5-8qff (css-what < 8.1.0: raw CSS delimiters re-emitted from selectors, and two stack exhaustions on deeply nested selectors). The one vulnerable copy left, css-what 7.0.0, comes through svgo 4.1.0 (under astro and @cloudflare/nimbus-docs), which pins css-what ^7 itself and through css-select 6, so no in-range update reaches 8.1.0; the copy under linkedom moved to 8.1.0. svgo runs only at site build time, over the repository's own SVG files, and no selector from a user reaches it. Remove these ignores when svgo takes css-what 8.1 or later. The same day `bun audit fix` moved semver to 5.7.3, 6.3.2 and 7.8.6 within their ranges (GHSA-rfgr-cjwv-66j6)
 
 ### `.github/workflows/dco.yml`
 
