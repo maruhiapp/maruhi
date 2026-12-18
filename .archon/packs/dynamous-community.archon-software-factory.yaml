@@ -1,0 +1,5 @@
+settings:
+  build_policy: .archon/factory/policy/build.md
+  land_policy: .archon/factory/policy/land.md
+  land_gate: shadow
+  member_issues: "off"
